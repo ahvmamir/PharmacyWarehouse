@@ -10,9 +10,19 @@
             <AppIcon Name="close" />
         </button>
     </header>
-    <div class="modal-emu-body">
-        @ChildContent
-    </div>
+    @if (Footer is null)
+    {
+        <div class="modal-emu-body">@ChildContent</div>
+    }
+    else
+    {
+        <pw-scroll-area class="modal-emu-body action-scroll" tabindex="0" role="region" aria-label="جزئیات فرم" data-track-scroll>
+            <div>@ChildContent</div>
+        </pw-scroll-area>
+        <footer class="modal-emu-footer">
+            @Footer
+        </footer>
+    }
 </div>
 
 @code {
@@ -23,6 +33,7 @@
     [Parameter] public bool Wide { get; set; }
     [Parameter] public bool ExtraWide { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
     private ElementReference _dialog;

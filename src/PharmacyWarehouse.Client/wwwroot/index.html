@@ -70,6 +70,72 @@
                 if (ok) play(1320, 0, 0.08); else { play(220, 0, 0.18); play(180, 0.25, 0.25); }
             } catch { }
         };
+        customElements.define("pw-scroll-area", class extends HTMLElement {
+            connectedCallback() {
+                this.frame = requestAnimationFrame(() => {
+                    const update = () => {
+                        const remaining = this.scrollHeight - this.scrollTop - this.clientHeight;
+                        this.toggleAttribute("data-more-below", this.clientHeight > 0 && remaining > 2);
+                    };
+                    this.listeners = new AbortController();
+                    this.addEventListener("scroll", update, { passive: true, signal: this.listeners.signal });
+                    this.observer = new ResizeObserver(update);
+                    this.observer.observe(this);
+                    if (this.firstElementChild) this.observer.observe(this.firstElementChild);
+                    update();
+                });
+            }
+            disconnectedCallback() {
+                cancelAnimationFrame(this.frame);
+                this.listeners?.abort();
+                this.observer?.disconnect();
+            }
+        });
+        window.pwFocus = id => document.getElementById(id)?.focus();
+        window.pwPrepareIntakePhoto = async input => {
+            const file = input.files?.[0];
+            input.value = "";
+            if (!file) return null;
+            const url = URL.createObjectURL(file);
+            try {
+                const image = new Image();
+                image.src = url;
+                await image.decode();
+                const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                const context = canvas.getContext("2d");
+                context.fillStyle = "#fff";
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                return canvas.toDataURL("image/jpeg", 0.82).split(",")[1];
+            } finally { URL.revokeObjectURL(url); }
+        };
+        let barcodeLibrary;
+        window.pwDecodeBarcodePhoto = async input => {
+            const file = input.files?.[0];
+            input.value = "";
+            if (!file) return null;
+            if (!barcodeLibrary) {
+                barcodeLibrary = new Promise((resolve, reject) => {
+                    const script = document.createElement("script");
+                    script.src = "lib/zxing/zxing-browser.min.js";
+                    script.onload = resolve;
+                    script.onerror = () => { script.remove(); reject(new Error("Barcode reader unavailable")); };
+                    document.head.append(script);
+                }).catch(error => { barcodeLibrary = null; throw error; });
+            }
+            await barcodeLibrary;
+            const url = URL.createObjectURL(file);
+            try {
+                const reader = new ZXingBrowser.BrowserMultiFormatReader();
+                const result = await reader.decodeFromImageUrl(url);
+                return result.getText();
+            } finally {
+                URL.revokeObjectURL(url);
+            }
+        };
         window.pwScrollIntoView = (id) => document.getElementById(id)?.scrollIntoView({ block: "nearest" });
         // Blazor نمی‌تواند preventDefault را بر اساس کلید تصمیم بگیرد؛ پس اینجا: Enter در combobox فرم را نمی‌فرستد.
         document.addEventListener("keydown", (e) => {

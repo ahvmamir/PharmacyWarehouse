@@ -24,6 +24,7 @@ public sealed class WithdrawalLineRequest
 // OccurredAtUtc خالی = اکنون. بخش ۷.۵ spec: حداکثر ۷ روز قبل، آینده رد.
 public sealed class WithdrawalRequest
 {
+    public Guid? IntakeId { get; set; }
     public Guid ProductId { get; set; }
     public DateTime? OccurredAtUtc { get; set; }
     // اگر پر باشد بر OccurredAtUtc ارجح است و سرور «اکنون منهای این دقیقه» را حساب می‌کند؛ وابسته به ساعت دستگاه نیست.

@@ -3,63 +3,96 @@
 @inject ReceiptsClient ReceiptsApi
 @inject ToastService Toasts
 
-@* ورود جنس ساده: قلم (انتخاب یا نام تازه)، بچ نامبر و تعداد. موجودی همان لحظه زیاد می‌شود و انباردار بعداً تکمیل می‌کند (بخش ۱۵.۲ spec).
-   DraftKey (کلید فرم) اگر داده شود فهرست ثبت‌نشده در پیش‌نویس می‌ماند. *@
+@inject ProductsClient ProductsApi
+@inject CatalogClient CatalogApi
+@inject IJSRuntime JS
+
 <section class="card-emu">
-    <h2>ورود جنس ساده</h2>
-    <p class="form-hint">فقط نام، بچ نامبر و تعداد را بنویسید. موجودی همین حالا زیاد می‌شود؛ انباردار برند، بسته‌بندی، محل و تاریخ انقضا را بعداً تکمیل می‌کند.</p>
-
-    <ProductCombobox @ref="_search" InputId="@(IdPrefix + "-search")" AutoFocus="false" OnPick="AddProduct" />
-    <div class="qr-new-name">
-        <input id="@(IdPrefix)-newname" class="form-control" autocomplete="off" placeholder="یا نام جنریک قلم تازه را بنویسید"
-               @bind="_newName" @bind:event="oninput" @onkeydown="OnNewNameKey" />
-        <button type="button" class="btn btn-quiet" disabled="@string.IsNullOrWhiteSpace(_newName)" @onclick="AddNewName">افزودن قلم تازه</button>
-    </div>
-
-    @if (_rows.Count > 0)
-    {
-        <div class="mt-3">
-            @for (var i = 0; i < _rows.Count; i++)
-            {
-                var index = i;
-                var row = _rows[index];
-                <div class="qr-row" @key="row">
-                    <div class="qr-name">
-                        <strong>@row.DisplayName</strong>
-                        @if (row.ProductId is null) { <span class="status-badge status-pending">قلم تازه</span> }
-                    </div>
-                    <input class="form-control" dir="ltr" autocomplete="off" placeholder="بچ نامبر" aria-label="بچ نامبر" @bind="row.Batch" @bind:event="oninput" />
-                    <input class="form-control" type="number" min="1" inputmode="numeric" placeholder="تعداد" aria-label="تعداد" @bind="row.Quantity" @bind:event="oninput" />
-                    <button type="button" class="icon-button" title="حذف ردیف" aria-label="حذف ردیف" @onclick="() => _rows.RemoveAt(index)"><AppIcon Name="close" Size="16" /></button>
-                    @foreach (var message in row.Errors)
-                    {
-                        <div class="field-error qr-errors" role="alert">@message</div>
-                    }
-                </div>
-            }
+    <h2>ورود سریع</h2>
+    <p class="form-hint">قلم، بچ و تعداد را ثبت کنید. انباردار جزئیات را تکمیل می‌کند.</p>
+    <fieldset class="qr-fields" disabled="@_busy">
+        <label for="@(IdPrefix + "-search")">اسکن بارکد یا جست‌وجوی قلم</label>
+        <ProductCombobox @ref="_search" InputId="@(IdPrefix + "-search")" AutoFocus="false"
+                         OnPick="AddProduct" OnEnterNoMatch="OnBarcodeAsync" />
+        <div class="qr-options">
+            <BarcodePhoto OnScan="OnBarcodeAsync" />
+            <button type="button" class="btn btn-sm btn-quiet" @onclick="() => _showNew = !_showNew">تعریف قلم بدون بارکد</button>
         </div>
-    }
-
-    @if (_error is not null)
-    {
-        <div class="form-alert mt-2" role="alert"><AppIcon Name="warning" /> <span>@_error</span></div>
-    }
-
-    <div class="mt-3 d-flex gap-2">
-        <button type="button" class="btn btn-primary" disabled="@(_busy || _rows.Count == 0)" @onclick="SubmitAsync">ثبت ورود</button>
-        @if (_rows.Count > 0)
+        @if (_showNew)
         {
-            <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="ClearAsync">پاک کردن پیش‌نویس</button>
+            <div class="qr-new-name">
+                <input id="@(IdPrefix)-newname" class="form-control" autocomplete="off" aria-label="نام قلم تازه" placeholder="نام قلم تازه"
+                       @bind="_newName" @bind:event="oninput" @onkeydown="OnNewNameKey" />
+                <button type="button" class="btn btn-quiet" disabled="@string.IsNullOrWhiteSpace(_newName)" @onclick="AddNewName">افزودن</button>
+            </div>
         }
-    </div>
-    <DraftBar State="_draft" OnClear="ClearAsync" />
+    </fieldset>
 </section>
+
+@if (_rows.Count > 0 || _error is not null)
+{
+    <section class="card-emu">
+        <h2>فهرست ورود (@JalaliDate.ToPersianDigits(_rows.Count.ToString()))</h2>
+        <pw-scroll-area class="receive-scroll action-scroll" tabindex="0" role="region" aria-label="ردیف‌های ورود سریع">
+            <div>
+                @foreach (var row in _rows)
+                {
+                    <div class="qr-row" @key="row">
+                        <div class="qr-name">
+                            @if (row.ProductId is null)
+                            {
+                                <label>نام قلم تازه
+                                    <input class="form-control" autocomplete="off" disabled="@_busy" @bind="row.NewName" @bind:event="oninput" />
+                                </label>
+                                @if (row.Barcode is not null) { <small class="cell-sub"><bdi>@row.Barcode</bdi></small> }
+                            }
+                            else
+                            {
+                                <strong>@row.DisplayName</strong>
+                            }
+                        </div>
+                        <label>شماره‌ی بچ
+                            <input class="form-control" dir="ltr" autocomplete="off" disabled="@_busy" @bind="row.Batch" @bind:event="oninput" />
+                        </label>
+                        <label>تعداد جعبه
+                            <input id="@($"qr-quantity-{row.Key:N}")" class="form-control" dir="ltr" type="number" min="1" step="1" inputmode="numeric"
+                                   disabled="@_busy" @bind="row.Quantity" @bind:event="oninput" />
+                        </label>
+                        <button type="button" class="icon-button danger qr-remove" title="حذف ردیف" aria-label="حذف ردیف" disabled="@_busy" @onclick="() => _rows.Remove(row)"><AppIcon Name="trash" Size="16" /></button>
+                        @foreach (var message in row.Errors)
+                        {
+                            <div class="field-error qr-errors" role="alert">@message</div>
+                        }
+                    </div>
+                }
+            </div>
+        </pw-scroll-area>
+        <footer class="receive-actions">
+            @if (_error is not null)
+            {
+                <div class="form-alert mb-2" role="alert">@_error</div>
+            }
+            <div class="receive-actions-line">
+                <button type="button" class="btn btn-primary staff-submit" disabled="@(_busy || _rows.Count == 0 || _rows.Any(r => !r.IsComplete))" @onclick="SubmitAsync">
+                    @(_busy ? "در حال ثبت…" : $"ثبت ورود · {JalaliDate.ToPersianDigits(_rows.Sum(r => (long)(r.Quantity ?? 0)).ToString())} جعبه")
+                </button>
+                <fieldset class="qr-fields" disabled="@_busy">
+                    <DraftBar State="_draft" OnClear="ClearAsync" />
+                </fieldset>
+            </div>
+        </footer>
+    </section>
+}
 
 @code {
     private sealed class Row
     {
         public Guid? ProductId { get; init; }
-        public string? NewName { get; init; }
+        public Guid Key { get; set; } = Guid.NewGuid();
+        public string? NewName { get; set; }
+        public string? Barcode { get; set; }
+        public List<string> Serials { get; set; } = [];
+        [JsonIgnore] public bool IsComplete => Quantity > 0 && !string.IsNullOrWhiteSpace(Batch) && (ProductId is not null || !string.IsNullOrWhiteSpace(NewName));
         public string DisplayName { get; init; } = "";
         public string Batch { get; set; } = "";
         public int? Quantity { get; set; }
@@ -67,6 +100,7 @@
     }
 
     /// <summary>کلید فرم برای پیش‌نویس (کاربر را DraftStore اضافه می‌کند). null یعنی بدون پیش‌نویس.</summary>
+    [Parameter] public Guid? IntakeId { get; set; }
     [Parameter] public string? DraftKey { get; set; }
     [Parameter] public string IdPrefix { get; set; } = "qr";
     [Parameter] public EventCallback<ReceiptItem> OnSubmitted { get; set; }
@@ -79,18 +113,80 @@
     private Draft<List<Row>>? _draft;
     private bool _draftLoaded;
 
-    private void AddProduct(ProductListItem product)
+    private bool _showNew;
+    private Guid? _focusQuantity;
+
+    private void AddProduct(ProductListItem product) => AddScannedRow(product, null, _search?.TakeScan(product.Id));
+
+    private void AddScannedRow(ProductListItem? product, string? barcode, Gs1Data? scan, string? name = null)
     {
-        _rows.Add(new Row { ProductId = product.Id, DisplayName = string.Join(" · ", new[] { product.Name, product.Brand, product.PackDescription }.Where(s => !string.IsNullOrEmpty(s))) });
+        if (_busy) return;
+        if (product is { IsActive: false })
+        {
+            _error = "این قلم غیرفعال است.";
+            return;
+        }
+        if (scan?.Serial is { } serial && _rows.Any(r => r.Serials.Contains(serial)))
+        {
+            Toasts.Show("این جعبه قبلاً اسکن شده است.", isWarning: true);
+            return;
+        }
+        if (_rows.Count >= QuickReceiptRequest.MaxLines)
+        {
+            _error = $"حداکثر {QuickReceiptRequest.MaxLines} ردیف در یک ثبت ممکن است.";
+            return;
+        }
+
+        _error = null;
+        var row = new Row
+        {
+            ProductId = product?.Id,
+            DisplayName = product is null ? "" : string.Join(" · ", new[] { product.Name, product.Brand, product.PackDescription }.Where(s => !string.IsNullOrEmpty(s))),
+            Barcode = barcode,
+            NewName = name,
+            Batch = scan?.Batch ?? "",
+            Quantity = scan?.Batch is null ? null : 1
+        };
+        if (scan?.Serial is { } uid) row.Serials.Add(uid);
+        _rows.Add(row);
+        if (scan?.Batch is not null) _focusQuantity = row.Key;
+    }
+
+    private async Task OnBarcodeAsync(string text)
+    {
+        if (_busy) return;
+        var scan = Gs1Scan.Parse(text);
+        if (scan is null && ProductLookup.LooksLikeName(text))
+        {
+            _showNew = true;
+            _newName = text;
+            return;
+        }
+        var lookup = await ProductLookup.ByCodeAsync(ProductsApi, text);
+        if (lookup.Kind == LookupKind.Error)
+        {
+            _error = lookup.Error;
+            return;
+        }
+        if (lookup.Product is { } product)
+        {
+            AddScannedRow(product.Summary, null, scan);
+            return;
+        }
+        var barcode = Gs1Scan.StoredCode(text);
+        if (barcode is null) return;
+        var reference = await CatalogApi.SearchAsync(barcode);
+        var name = reference.Value is [{ ExistingProductId: null } item] && Gs1Scan.LookupKeys(barcode).Contains(item.Gtin) ? item.Name : null;
+        AddScannedRow(null, barcode, scan, name);
     }
 
     private void AddNewName()
     {
         var name = _newName.Trim();
-        if (name.Length == 0) return;
-
-        _rows.Add(new Row { NewName = name, DisplayName = name });
+        if (_busy || name.Length == 0) return;
+        AddScannedRow(null, null, null, name);
         _newName = "";
+        _showNew = false;
     }
 
     private void OnNewNameKey(KeyboardEventArgs e)
@@ -112,6 +208,11 @@
     // هر رندر وضعیت فهرست را ذخیره می‌کند؛ Draft متن یکسان را دوباره نمی‌نویسد.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_focusQuantity is { } key)
+        {
+            _focusQuantity = null;
+            await JS.InvokeVoidAsync("pwFocus", $"qr-quantity-{key:N}");
+        }
         if (!_draftLoaded || _draft is null) return;
 
         var before = _draft.Saved;
@@ -121,6 +222,7 @@
 
     private async Task ClearAsync()
     {
+        if (_busy) return;
         _rows.Clear();
         _error = null;
         if (_draft is not null) await _draft.ClearAsync();
@@ -128,7 +230,7 @@
 
     private async Task SubmitAsync()
     {
-        if (_busy || _rows.Count == 0) return;
+        if (_busy || _rows.Count == 0 || _rows.Any(r => !r.IsComplete)) return;
 
         foreach (var r in _rows) r.Errors.Clear();
         _error = null;
@@ -136,7 +238,8 @@
 
         var request = new QuickReceiptRequest
         {
-            Lines = _rows.Select(r => new QuickReceiptLineRequest { ProductId = r.ProductId, NewName = r.NewName, BatchNumber = r.Batch, Quantity = r.Quantity ?? 0 }).ToList()
+            IntakeId = IntakeId,
+            Lines = _rows.Select(r => new QuickReceiptLineRequest { ProductId = r.ProductId, NewName = r.NewName, NewBarcode = r.Barcode, BatchNumber = r.Batch, Quantity = r.Quantity ?? 0 }).ToList()
         };
         var result = await ReceiptsApi.SubmitAsync(request);
         _busy = false;
@@ -144,7 +247,7 @@
         if (result.IsSuccess)
         {
             _rows.Clear();
-            Toasts.Show("ورود ثبت شد و موجودی زیاد شد. انباردار بعداً آن را بررسی می‌کند.");
+            Toasts.Show("ورود ثبت شد و موجودی افزایش یافت؛ در انتظار بررسی انباردار.");
             await OnSubmitted.InvokeAsync(result.Value!);
             return;
         }

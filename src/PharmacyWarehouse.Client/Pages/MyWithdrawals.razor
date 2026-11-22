@@ -76,7 +76,7 @@ else
 
     private static string StatusText(WithdrawalStatus status) => status switch
     {
-        WithdrawalStatus.Pending => "تأییدنشده",
+        WithdrawalStatus.Pending => "در انتظار بررسی",
         WithdrawalStatus.Approved => "تأییدشده",
         _ => "ردشده"
     };

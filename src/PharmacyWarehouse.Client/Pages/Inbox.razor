@@ -39,18 +39,27 @@ else
 
     @if (Active == "out")
     {
+        <QuickIntakeList @key="Active" Review="true" IsReceipt="false" />
         <ReviewWithdrawals Embedded="true" />
     }
     else
     {
-        <ReviewReceipts Embedded="true" />
+        <QuickIntakeList @key="Active" Review="true" IsReceipt="true" OnChanged="RefreshReceiptsAsync" />
+        <ReviewReceipts @key="_receiptRefresh" Embedded="true" />
     }
 }
 
 @code {
     [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
 
+    private int _receiptRefresh;
     private string? _selected;
+
+    private async Task RefreshReceiptsAsync()
+    {
+        _receiptRefresh++;
+        _counts = (await InboxApi.CountsAsync()).Value;
+    }
     private InboxCounts? _counts;
 
     private bool CanWithdrawals => Session.Can(Permissions.WithdrawalReview);

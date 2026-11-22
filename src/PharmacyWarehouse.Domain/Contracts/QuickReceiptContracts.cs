@@ -7,12 +7,14 @@ public sealed class QuickReceiptLineRequest
 {
     public Guid? ProductId { get; set; }
     public string? NewName { get; set; }
+    public string? NewBarcode { get; set; }
     public string BatchNumber { get; set; } = "";
     public int Quantity { get; set; }
 }
 
 public sealed class QuickReceiptRequest
 {
+    public Guid? IntakeId { get; set; }
     public const int MaxLines = 100;
 
     public List<QuickReceiptLineRequest>? Lines { get; set; }

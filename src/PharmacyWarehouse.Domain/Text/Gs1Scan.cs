@@ -102,6 +102,18 @@ public static class Gs1Scan
             if (text.StartsWith(prefix, StringComparison.Ordinal)) text = text[prefix.Length..];
         }
 
+        // Some keyboard scanners append a backslash to the numeric TTAC layout.
+        // Keep backslashes in other layouts, where they may belong to the lot number.
+        if (text.Length is >= 50 and <= 69 && text[^1] == '\\'
+            && text.StartsWith("01", StringComparison.Ordinal)
+            && text.AsSpan(16, 2).SequenceEqual("21")
+            && text.AsSpan(38, 2).SequenceEqual("17")
+            && text.AsSpan(46, 2).SequenceEqual("10")
+            && text[..^1].All(char.IsAsciiDigit))
+        {
+            text = text[..^1];
+        }
+
         // بدون GTIN در ابتدا GS1 حساب نمی‌شود؛ جلوی برداشت اشتباه از بارکدهای معمولی را می‌گیرد.
         return text.StartsWith("01", StringComparison.Ordinal) || text.StartsWith("(01)", StringComparison.Ordinal) ? text : null;
     }

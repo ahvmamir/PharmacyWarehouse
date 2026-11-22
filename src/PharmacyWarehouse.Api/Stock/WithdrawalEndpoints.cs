@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using PharmacyWarehouse.Api.Data;
 using PharmacyWarehouse.Domain.Auth;
@@ -66,9 +67,11 @@ public static class WithdrawalEndpoints
 
     private static AllocatableBatch ToAllocatable(Batch b) => new(b.Id, b.BatchNumber, b.ExpiryDate, b.CreatedAtUtc, b.OnHand);
 
-    private static async Task<IResult> CreateAsync(WithdrawalRequest request, WarehouseDbContext db, StockLedger ledger, AuditContext audit)
+    private static async Task<IResult> CreateAsync(WithdrawalRequest request, WarehouseDbContext db, StockLedger ledger, AuditContext audit, HttpContext http, IAuthorizationService auth)
     {
         if (audit.UserId is not { } userId) return ApiProblems.Forbidden("کاربر شناخته نشد.");
+        var (intake, intakeProblem) = await QuickIntakeEndpoints.LoadReviewAsync(request.IntakeId, false, db, http, auth);
+        if (intakeProblem is not null) return intakeProblem;
 
         if (request.Lines is null || request.Lines.Count == 0) return ApiProblems.Validation("Lines", "حداقل یک بچ لازم است.");
         if (request.Lines.Any(l => l.Quantity <= 0)) return ApiProblems.Validation("Quantity", "تعداد هر بچ باید بیشتر از صفر باشد.");
@@ -105,6 +108,14 @@ public static class WithdrawalEndpoints
             AfterStocktake = await db.StocktakeCounts.AnyAsync(c => ids.Contains(c.BatchId) && c.AtUtc > time.OccurredAtUtc),
             Status = WithdrawalStatus.Pending
         };
+        if (intake is not null)
+        {
+            intake.ReviewedAtUtc = withdrawal.ReviewedAtUtc = now;
+            intake.ReviewedById = withdrawal.ReviewedById = userId;
+            intake.StockRecordId = withdrawal.Id;
+            withdrawal.UserId = intake.UserId;
+            withdrawal.Status = WithdrawalStatus.Approved;
+        }
         db.Withdrawals.Add(withdrawal);
 
         foreach (var line in request.Lines)

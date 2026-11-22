@@ -1,0 +1,86 @@
+@using System.Net.Http.Json
+@inject HttpClient Http
+@inject IJSRuntime JS
+@inject ToastService Toasts
+
+<section class="card-emu">
+    <h2>ثبت فوری</h2>
+    <p class="form-hint">توضیح یا عکس بفرستید. موجودی بعد از ثبت انباردار تغییر می‌کند.</p>
+    <fieldset class="qr-fields" disabled="@_busy">
+        <label for="intake-text">توضیح کوتاه</label>
+        <textarea id="intake-text" class="form-control" rows="2" maxlength="1000" placeholder="مثلاً دو جعبه از قفسه‌ی کناری برداشتم"
+                  @bind="_text" @bind:event="oninput"></textarea>
+        <div class="barcode-photo mt-2">
+            <label class="btn btn-sm btn-quiet">
+                <input @ref="_camera" type="file" accept="image/*" capture="environment" class="visually-hidden"
+                       @onchange="() => PickAsync(_camera)" />
+                عکس با دوربین
+            </label>
+            <label class="btn btn-sm btn-quiet">
+                <input @ref="_gallery" type="file" accept="image/*" class="visually-hidden" @onchange="() => PickAsync(_gallery)" />
+                انتخاب عکس
+            </label>
+            @if (_photo is not null)
+            {
+                <button type="button" class="btn btn-sm btn-danger-quiet" @onclick="RemovePhoto">حذف عکس</button>
+            }
+        </div>
+        @if (_photo is not null)
+        {
+            <img class="intake-preview" src="@($"data:image/jpeg;base64,{Convert.ToBase64String(_photo)}")" alt="پیش‌نمایش عکس پیوست" />
+        }
+        @if (_error is not null) { <div class="form-alert mt-2" role="alert">@_error</div> }
+        <button type="button" class="btn btn-primary staff-submit mt-2"
+                disabled="@(_photo is null && string.IsNullOrWhiteSpace(_text))" @onclick="SendAsync">
+            @(IsReceipt ? "ارسال ورود فوری" : "ارسال برداشت فوری")
+        </button>
+    </fieldset>
+</section>
+
+@code {
+    [Parameter] public bool IsReceipt { get; set; }
+    private string? _text;
+    private byte[]? _photo;
+    private string? _error;
+    private bool _busy;
+    private ElementReference _camera;
+    private ElementReference _gallery;
+
+    private void RemovePhoto() => _photo = null;
+
+    private async Task PickAsync(ElementReference input)
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            var encoded = await JS.InvokeAsync<string?>("pwPrepareIntakePhoto", input);
+            if (encoded is not null) _photo = Convert.FromBase64String(encoded);
+        }
+        catch (JSException)
+        {
+            _error = "تصویر باز نشد. یک عکس JPEG یا PNG انتخاب کنید.";
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task SendAsync()
+    {
+        if (_busy || (_photo is null && string.IsNullOrWhiteSpace(_text))) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            var result = await ApiSender.SendAsync<QuickIntakeCreated>(ct => Http.PostAsJsonAsync("api/quick-intakes", new QuickIntakeRequest(IsReceipt, _text, _photo), ct));
+            if (result.IsSuccess)
+            {
+                _text = null;
+                _photo = null;
+                Toasts.Show("به کارتابل انباردار فرستاده شد؛ موجودی هنوز تغییر نکرده است.");
+            }
+            else _error = result.ErrorMessage ?? "ثبت فوری ارسال نشد.";
+        }
+        finally { _busy = false; }
+    }
+}

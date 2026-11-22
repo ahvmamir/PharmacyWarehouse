@@ -77,6 +77,51 @@ public class QuickReceiptTests : ApiTestBase
     }
 
     [Fact]
+    public async Task Intake_PhotoOnly_IsPrivate_AndStartsRetentionAtReceiptReview()
+    {
+        byte[] photo = [0xff, 0xd8, 0xff, 0xd9];
+        var created = await Staff.PostAsJsonAsync("/api/quick-intakes", new QuickIntakeRequest(true, null, photo));
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var item = (await created.Content.ReadFromJsonAsync<QuickIntakeCreated>())!;
+        var uri = $"/api/quick-intakes/{item.Id}/photo";
+        Assert.Equal(photo, await Staff.GetByteArrayAsync(uri));
+        Assert.Equal(0, await DbAsync(db => db.Receipts.CountAsync()));
+
+        var request = new QuickReceiptRequest { IntakeId = item.Id, Lines = [Named("TEST-INTAKE-Q1")] };
+        Assert.Equal(HttpStatusCode.Forbidden, (await Staff.PostAsJsonAsync(ApiRoutes.ReceiptsQuick, request)).StatusCode);
+        var completed = await Keeper.PostAsJsonAsync(ApiRoutes.ReceiptsQuick, request);
+        Assert.Equal(HttpStatusCode.OK, completed.StatusCode);
+        var receipt = (await completed.Content.ReadFromJsonAsync<ReceiptItem>())!;
+        Assert.Null(await DbAsync(db => db.QuickIntakes.Where(x => x.Id == item.Id).Select(x => x.ReviewedAtUtc).SingleAsync()));
+        Assert.Equal(HttpStatusCode.Conflict, (await Keeper.PostAsJsonAsync(ApiRoutes.ReceiptsQuick, request)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Keeper.PostAsJsonAsync(ApiRoutes.ReceiptApprove(receipt.Id),
+            new ReviewRequest { Version = receipt.Version })).StatusCode);
+        Assert.NotNull(await DbAsync(db => db.QuickIntakes.Where(x => x.Id == item.Id).Select(x => x.ReviewedAtUtc).SingleAsync()));
+
+        await DbAsync(async db =>
+        {
+            var evidence = await db.QuickIntakes.SingleAsync(x => x.Id == item.Id);
+            evidence.ReviewedAtUtc = DateTime.UtcNow.AddDays(-8);
+            return await db.SaveChangesAsync();
+        });
+        Assert.Equal(HttpStatusCode.NotFound, (await Staff.GetAsync(uri)).StatusCode);
+        await App.AssertLedgerConsistentAsync();
+    }
+
+    [Fact]
+    public async Task Intake_TextOnly_CanBeRejectedWithoutChangingStock()
+    {
+        var created = await Staff.PostAsJsonAsync("/api/quick-intakes", new QuickIntakeRequest(true, "TEST intake note", null));
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var item = (await created.Content.ReadFromJsonAsync<QuickIntakeCreated>())!;
+        var rejected = await Keeper.PostAsJsonAsync($"/api/quick-intakes/{item.Id}/reject", new QuickIntakeReject("TEST reason"));
+        Assert.Equal(HttpStatusCode.OK, rejected.StatusCode);
+        var mine = (await Staff.GetFromJsonAsync<List<QuickIntakeItem>>("/api/quick-intakes?review=false"))!;
+        Assert.True(Assert.Single(mine).Rejected);
+        Assert.Equal(0, await DbAsync(db => db.StockMovements.CountAsync()));
+    }
+
+    [Fact]
     public async Task Submit_NewName_CreatesProvisionalProduct_AndAddsStockImmediately()
     {
         var receipt = await SubmitAsync(Named("TEST-DRUG-Q1", quantity: 12));

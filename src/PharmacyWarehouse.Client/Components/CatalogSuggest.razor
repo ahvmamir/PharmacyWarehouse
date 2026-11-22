@@ -1,6 +1,6 @@
 @inject CatalogClient CatalogApi
 
-@* پیشنهاد از فهرست مرجع TTAC هنگام تعریف قلم تازه (بخش ۱۵.۴ spec). اول بارکد، و اگر چیزی نیامد نام.
+@* پیشنهاد از فهرست مرجع TTAC هنگام تعریف قلم تازه (بخش ۱۵.۴ spec). اگر بارکد داریم با آن جست‌وجو می‌کنیم؛ وگرنه با نام.
    «استفاده» فقط فیلدهای فرم را پر می‌کند؛ ذخیره با کاربر است. خطا یا فهرست خالی بی‌صدا هیچ نشان نمی‌دهد. *@
 
 @if (_items.Count > 0)
@@ -54,7 +54,7 @@
         var seq = ++_seq;
         var found = new List<CatalogSuggestion>();
         if (barcode is not null && await CatalogApi.SearchAsync(barcode) is { IsSuccess: true } byCode) found = byCode.Value!;
-        if (found.Count == 0 && name is not null && await CatalogApi.SearchAsync(name) is { IsSuccess: true } byName) found = byName.Value!.Take(5).ToList();
+        if (barcode is null && name is not null && await CatalogApi.SearchAsync(name) is { IsSuccess: true } byName) found = byName.Value!.Take(5).ToList();
 
         // پاسخ کهنه‌ی جست‌وجوی قبلی جای تازه را نمی‌گیرد.
         if (seq == _seq) _items = found;

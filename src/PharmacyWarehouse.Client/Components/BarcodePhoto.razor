@@ -1,0 +1,44 @@
+@inject IJSRuntime JS
+
+<div class="barcode-photo">
+    <label class="btn btn-sm btn-quiet">
+        <input @ref="_camera" type="file" accept="image/*" capture="environment" class="visually-hidden"
+               disabled="@_busy" @onchange="() => ReadAsync(_camera)" />
+        عکس با دوربین
+    </label>
+    <label class="btn btn-sm btn-quiet">
+        <input @ref="_gallery" type="file" accept="image/*" class="visually-hidden"
+               disabled="@_busy" @onchange="() => ReadAsync(_gallery)" />
+        انتخاب تصویر
+    </label>
+    @if (_busy) { <small role="status">در حال خواندن تصویر…</small> }
+    @if (_error is not null) { <small class="field-error" role="alert">@_error</small> }
+</div>
+
+@code {
+    [Parameter] public EventCallback<string> OnScan { get; set; }
+    private ElementReference _camera;
+    private ElementReference _gallery;
+    private bool _busy;
+    private string? _error;
+
+    private async Task ReadAsync(ElementReference input)
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            var code = await JS.InvokeAsync<string?>("pwDecodeBarcodePhoto", input);
+            if (!string.IsNullOrWhiteSpace(code)) await OnScan.InvokeAsync(code);
+        }
+        catch (JSException)
+        {
+            _error = "کد خوانده نشد. از یک کد، نزدیک و در نور مناسب عکس بگیرید یا بارکد را دستی وارد کنید.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

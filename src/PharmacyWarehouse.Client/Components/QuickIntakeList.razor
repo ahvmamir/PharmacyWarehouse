@@ -1,0 +1,114 @@
+@using System.Net.Http.Json
+@inject HttpClient Http
+@inject ToastService Toasts
+
+@if (Review || _items is { Count: > 0 })
+{
+    <h2>ثبت‌های فوری</h2>
+}
+@if (_error is not null) { <div class="form-alert" role="alert">@_error</div> }
+@if (_items is { Count: 0 } && Review) { <p class="form-hint">ثبت فوری در انتظار نیست.</p> }
+
+@if (_items is not null)
+{
+    @foreach (var item in _items)
+    {
+        <section class="card-emu intake-entry" @key="item.Id">
+            <div class="d-flex gap-2 align-items-center flex-wrap">
+                <strong>@(item.IsReceipt ? "ورود فوری" : "برداشت فوری")</strong>
+                <span class="status-badge @(item.Rejected ? "status-expired" : item.ReviewedAtUtc is null ? "status-pending" : "status-active")">
+                    @(item.Rejected ? "رد شده" : item.AwaitingReceiptReview ? "در انتظار تکمیل ورود" : item.ReviewedAtUtc is null ? "در انتظار بررسی" : "تأیید شده")
+                </span>
+                <small class="cell-sub">@item.UserName · <bdi>@JalaliDate.Format(item.CreatedAtUtc)</bdi></small>
+            </div>
+            @if (item.Text is not null) { <p class="intake-text">@item.Text</p> }
+            @if (item.HasPhoto)
+            {
+                <a href="@PhotoUrl(item.Id)" target="_blank" rel="noopener">
+                    <img class="intake-preview" src="@PhotoUrl(item.Id)" alt="عکس پیوست ثبت فوری" loading="lazy" />
+                </a>
+            }
+            @if (item.ReviewNote is not null) { <p>دلیل رد: @item.ReviewNote</p> }
+            @if (Review && item.ReviewedAtUtc is null && !item.AwaitingReceiptReview)
+            {
+                <div class="d-flex gap-2 flex-wrap mt-2">
+                    <button type="button" class="btn btn-primary" @onclick="() => Select(item.Id, false)">تکمیل و ثبت موجودی</button>
+                    <button type="button" class="btn btn-danger-quiet" @onclick="() => Select(item.Id, true)">رد</button>
+                </div>
+                @if (_selected == item.Id)
+                {
+                    <div class="mt-2">
+                        @if (_reject)
+                        {
+                            <label for="intake-reason">دلیل رد</label>
+                            <textarea id="intake-reason" class="form-control" rows="2" maxlength="500" @bind="_reason" @bind:event="oninput"></textarea>
+                            <button type="button" class="btn btn-danger-quiet mt-2" disabled="@(_busy || string.IsNullOrWhiteSpace(_reason))" @onclick="RejectAsync">رد ثبت فوری</button>
+                        }
+                        else if (item.IsReceipt)
+                        {
+                            <QuickReceiptForm IntakeId="item.Id" OnSubmitted="_ => CompleteAsync()" />
+                        }
+                        else
+                        {
+                            <WithdrawForm IntakeId="item.Id" ShowHistoryLink="false" OnCompleted="CompleteAsync" />
+                        }
+                    </div>
+                }
+            }
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public EventCallback OnChanged { get; set; }
+    [Parameter] public bool Review { get; set; }
+    [Parameter] public bool IsReceipt { get; set; }
+    private List<QuickIntakeItem>? _items;
+    private Guid? _selected;
+    private bool _reject;
+    private string? _reason;
+    private string? _error;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Uri PhotoUrl(Guid id) => new(Http.BaseAddress!, $"api/quick-intakes/{id}/photo");
+
+    private async Task LoadAsync()
+    {
+        var uri = $"api/quick-intakes?review={Review}&receipt={IsReceipt}";
+        var result = await ApiSender.SendAsync<List<QuickIntakeItem>>(ct => Http.GetAsync(uri, ct));
+        if (result.IsSuccess) { _items = result.Value; _error = null; }
+        else _error = result.ErrorMessage;
+    }
+
+    private void Select(Guid id, bool reject)
+    {
+        if (_busy) return;
+        _selected = id;
+        _reject = reject;
+        _reason = null;
+        _error = null;
+    }
+
+    private async Task CompleteAsync()
+    {
+        _selected = null;
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task RejectAsync()
+    {
+        if (_busy || _selected is not { } id || string.IsNullOrWhiteSpace(_reason)) return;
+        _busy = true;
+        var result = await ApiSender.SendAsync<object>(ct => Http.PostAsJsonAsync($"api/quick-intakes/{id}/reject", new QuickIntakeReject(_reason), ct));
+        _busy = false;
+        if (result.IsSuccess)
+        {
+            Toasts.Show("ثبت فوری رد شد؛ موجودی تغییر نکرد.");
+            await CompleteAsync();
+        }
+        else _error = result.ErrorMessage;
+    }
+}

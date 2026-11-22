@@ -17,11 +17,11 @@ else
     <div class="page-head">
         <div>
             <h1>ورود و خروج</h1>
-            <p>برداشت جنس از انبار، ثبت ورود جنس تازه و سابقه‌ی برداشت‌های شما. فرم نیمه‌کاره با رفتن به زبانه‌ی دیگر پاک نمی‌شود.</p>
+            <p>ثبت ورود و برداشت برای بررسی انباردار</p>
         </div>
     </div>
 
-    @if (TabCount > 1)
+    @if (CanWithdraw || CanReceive)
     {
         <div class="tab-bar" role="tablist">
             @if (CanWithdraw)
@@ -32,10 +32,7 @@ else
             {
                 <button type="button" role="tab" aria-selected="@(Active == "in" ? "true" : "false")" class="tab @(Active == "in" ? "active" : "")" @onclick='() => SelectTab("in")'>ورود</button>
             }
-            @if (CanWithdraw)
-            {
-                <button type="button" role="tab" aria-selected="@(Active == "mine" ? "true" : "false")" class="tab @(Active == "mine" ? "active" : "")" @onclick='() => SelectTab("mine")'>سابقه‌ی من</button>
-            }
+            <button type="button" role="tab" aria-selected="@(Active == "mine" ? "true" : "false")" class="tab @(Active == "mine" ? "active" : "")" @onclick='() => SelectTab("mine")'>سابقه‌ی من</button>
         </div>
     }
 
@@ -43,19 +40,34 @@ else
        «سابقه‌ی من» فقط وقتی باز است رندر می‌شود تا هر بار تازه بارگذاری شود. *@
     @if (CanWithdraw)
     {
-        <div style="@(Active == "out" ? null : "display:none")"><WithdrawForm ShowHistoryLink="false" /></div>
+        <div style="@(Active == "out" ? null : "display:none")">
+            <div class="mt-2 mb-2"><button type="button" class="btn btn-quiet" @onclick="() => _rushOut = !_rushOut">@(_rushOut ? "برداشت با مشخصات کامل" : "برداشت فوری با توضیح یا عکس")</button></div>
+            <div hidden="@(!_rushOut)"><QuickIntakeForm IsReceipt="false" /></div>
+            <div hidden="@_rushOut"><WithdrawForm ShowHistoryLink="false" /></div>
+        </div>
     }
     @if (CanReceive)
     {
         <div style="@(Active == "in" ? null : "display:none")">
             @* برای همه، حتی انباردار، فقط ورود ساده که انباردار بعداً تأیید و تکمیل می‌کند؛ ورود کامل در زبانه‌ی «ورود جنس» اقلام است
                [تصمیم امیر ۲۰۲۶-۱۱-۱۷، بخش ۱۵.۳ spec]. *@
-            <QuickReceiptForm DraftKey="quick-receipt" />
+            <div class="mt-2 mb-2"><button type="button" class="btn btn-quiet" @onclick="() => _rushIn = !_rushIn">@(_rushIn ? "ورود با مشخصات کامل" : "ورود فوری با توضیح یا عکس")</button></div>
+            <div hidden="@(!_rushIn)"><QuickIntakeForm IsReceipt="true" /></div>
+            <div hidden="@_rushIn"><QuickReceiptForm DraftKey="quick-receipt" /></div>
         </div>
     }
-    @if (CanWithdraw && Active == "mine")
+    @if (Active == "mine")
     {
-        <MyWithdrawals Embedded="true" />
+        <QuickIntakeList />
+        @if (CanReceive)
+        {
+            <MyReceipts />
+        }
+        @if (CanWithdraw)
+        {
+            <h2>برداشت‌های من</h2>
+            <MyWithdrawals Embedded="true" />
+        }
     }
 }
 
@@ -63,10 +75,11 @@ else
     [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
 
     private string? _selected;
+    private bool _rushIn;
+    private bool _rushOut;
 
     private bool CanWithdraw => Session.Can(Permissions.WithdrawalCreate);
     private bool CanReceive => Session.Can(Permissions.ReceiptSubmit);
-    private int TabCount => (CanWithdraw ? 2 : 0) + (CanReceive ? 1 : 0);
 
     // زبانه‌ی انتخاب‌شده، سپس query؛ زبانه‌ی غیرمجاز به اولین زبانه‌ی مجاز برمی‌گردد.
     private string Active
@@ -75,7 +88,7 @@ else
         {
             var wanted = _selected ?? Tab switch { "in" => "in", "mine" => "mine", _ => "out" };
             if (wanted == "in" && CanReceive) return "in";
-            if (wanted is "out" or "mine" && CanWithdraw) return wanted;
+            if (wanted == "mine" || (wanted == "out" && CanWithdraw)) return wanted;
             return CanWithdraw ? "out" : "in";
         }
     }

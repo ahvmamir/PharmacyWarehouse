@@ -42,6 +42,21 @@ public class Gs1ScanTests
         Assert.Equal(new DateOnly(2028, 3, 31), data.Expiry);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("\\")]
+    public void NumericTtacScan_ReadsLotAndExpiry_WithOptionalScannerSuffix(string suffix)
+    {
+        var raw = $"01{TestGtin}21{TestUid}172905141026188{suffix}";
+
+        var data = Assert.IsType<Gs1Data>(Gs1Scan.Parse(raw));
+        Assert.Equal(TestGtin, data.Gtin);
+        Assert.Equal(TestUid, data.Serial);
+        Assert.Equal("26188", data.Batch);
+        Assert.Equal("14/05/2029", data.ExpiryText);
+        Assert.Equal(TestGtin, Gs1Scan.StoredCode(raw));
+    }
+
     [Fact]
     public void WithoutSeparators_ReturnsAllCandidates_ForBatchMatching()
     {

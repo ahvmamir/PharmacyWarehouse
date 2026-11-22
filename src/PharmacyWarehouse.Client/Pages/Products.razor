@@ -15,9 +15,12 @@
 <div class="page-head">
     <div>
         <h1>اقلام</h1>
-        <p>بارکد را اسکن کنید یا با نام قلم جست‌وجو کنید. موجودی به «جعبه» است.</p>
+        @if (!ReceiveActive)
+        {
+            <p>بارکد را اسکن کنید یا با نام قلم جست‌وجو کنید. موجودی به «جعبه» است.</p>
+        }
     </div>
-    @if (CanManage)
+    @if (CanManage && !ReceiveActive)
     {
         <button type="button" class="btn btn-primary" @onclick="() => _creating = true"><AppIcon Name="plus" Size="15" /> قلم جدید</button>
     }

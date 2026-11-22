@@ -234,6 +234,7 @@ public static class ReceiptReviewEndpoints
         // تأیید یعنی انباردار قلم را دیده؛ دیگر «موقت» نیست.
         foreach (var product in products.Values.Where(p => p.IsProvisional)) product.IsProvisional = false;
         MarkReviewed(receipt!, ReceiptStatus.Approved, userId, null);
+        await CloseIntakeAsync(db, receipt!);
         return await SaveChangesAsync(db, receipt!);
     }
 
@@ -263,8 +264,19 @@ public static class ReceiptReviewEndpoints
         }
 
         MarkReviewed(receipt!, ReceiptStatus.Rejected, userId, note);
+        await CloseIntakeAsync(db, receipt!);
         audit.Reason = note;
         return await SaveChangesAsync(db, receipt!);
+    }
+
+    private static async Task CloseIntakeAsync(WarehouseDbContext db, Receipt receipt)
+    {
+        var intake = await db.QuickIntakes.SingleOrDefaultAsync(x => x.IsReceipt && x.StockRecordId == receipt.Id);
+        if (intake is null) return;
+        intake.ReviewedAtUtc = receipt.ReviewedAtUtc;
+        intake.ReviewedById = receipt.ReviewedById;
+        intake.Rejected = receipt.Status == ReceiptStatus.Rejected;
+        intake.ReviewNote = receipt.ReviewNote;
     }
 
     private static void MarkReviewed(Receipt receipt, ReceiptStatus status, Guid reviewerId, string? note)

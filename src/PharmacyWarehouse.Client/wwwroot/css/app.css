@@ -380,7 +380,7 @@ html:has(.app-shell), body:has(.app-shell) { overflow: hidden; }
 }
 
 .topbar-spacer { flex: 1; }
-.topbar-menu, .topbar-title { display: none; }
+.topbar .topbar-menu, .topbar-title { display: none; }
 .topbar-cluster { display: flex; align-items: center; gap: 8px; }
 
 .topbar-user {
@@ -1075,7 +1075,8 @@ html:has(.app-shell), body:has(.app-shell) { overflow: hidden; }
     border-bottom: 1px solid var(--line);
 }
 
-.modal-emu-body { padding: 16px 18px; overflow-y: auto; }
+.modal-emu-body { padding: 16px 18px; overflow-y: auto; min-height: 0; }
+.modal-emu-footer { flex-shrink: 0; padding: 12px 18px; border-top: 1px solid var(--line); }
 
 /* فرم بلند (Side): به خواست امیر وسط صفحه، نه چسبیده به لبه؛ فقط پهن‌تر و بلندتر از پنجره‌ی تأیید. */
 .modal-emu.modal-emu-side {
@@ -1479,7 +1480,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input[type=checkbox
     .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 50; background: rgba(20, 24, 26, .45); }
 
     .topbar { padding: 0 8px; min-height: 52px; background: var(--surface); border-bottom: 1px solid var(--line); }
-    .topbar-menu { display: inline-flex; color: var(--ink); }
+    .topbar .topbar-menu { display: inline-flex; color: var(--ink); }
     .topbar-title { display: inline; font-weight: 700; color: var(--ink); }
     .topbar-user-text { display: none; }
     .topbar-user { padding: 3px; }
@@ -1727,14 +1728,52 @@ details > summary.import-subhead { cursor: pointer; }
 /* فهرست ورود جنس */
 
 .receive-search { max-width: 560px; }
+.receive-search-label { display: block; margin-bottom: 6px; font-weight: 600; }
 .receive-row { border-top: 1px solid var(--line-soft); padding: 8px 0; }
-.receive-row.has-error { border-inline-start: 3px solid var(--danger); padding-inline-start: 8px; }
-.receive-row-head { display: flex; align-items: center; gap: 6px; }
-.receive-row-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px 4px; background: none; border: 0; color: inherit; font: inherit; text-align: start; border-radius: var(--radius-small); }
+.receive-row.has-error { box-shadow: inset -3px 0 var(--danger); }
+.receive-row-head {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1.3fr) minmax(0, 1fr) 7rem minmax(0, 1.4fr) 3.5rem;
+    align-items: center;
+    gap: 10px;
+    padding-inline: 4px;
+}
+.receive-columns { position: sticky; top: 0; z-index: 1; background: var(--surface); padding-block: 8px; font-size: .85rem; color: var(--muted); }
+.receive-row-toggle { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 4px; background: none; border: 0; color: inherit; font: inherit; text-align: start; border-radius: var(--radius-small); }
 .receive-row-toggle:hover { background: var(--hover); }
-.receive-row .fold-chevron { color: var(--muted); transition: transform .12s; }
-.receive-row.open .fold-chevron { transform: rotate(-90deg); }
-.receive-row-qty { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.receive-row-toggle .combo-main { min-width: 0; overflow-wrap: anywhere; }
+.receive-row-batch, .receive-row-expiry { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.receive-row-qty { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; width: 7rem; }
+.receive-row-qty input { width: 4.75rem; min-width: 0; padding-inline: 6px; text-align: center; font-variant-numeric: tabular-nums; }
+.receive-row-status { display: flex; flex-wrap: wrap; gap: 4px; }
+.receive-status-neutral { color: var(--muted); background: var(--hover); }
+.receive-status-neutral::before { display: none; }
+.receive-remove { justify-self: center; }
+
+.action-scroll { display: block; scrollbar-gutter: stable; }
+.receive-scroll { max-height: clamp(9rem, 42dvh, 28rem); overflow: auto; }
+.receive-actions { position: sticky; bottom: 0; z-index: 1; padding-top: 10px; border-top: 1px solid var(--line); background: var(--surface); }
+.receive-actions-line { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; }
+.receive-actions-line .draft-bar { margin-top: 0; flex-wrap: wrap; }
+.action-scroll[data-more-below] + footer { box-shadow: 0 -8px 12px -10px var(--ink); }
+
+@media (max-width: 760px) {
+    .receive-columns { display: none; }
+    .receive-row-head {
+        grid-template-columns: minmax(0, 1fr) max-content 6rem 2rem;
+        grid-template-areas: "name name quantity remove" "batch expiry quantity remove" "status status status status";
+        gap: 4px 8px;
+    }
+    .receive-row-toggle { grid-area: name; }
+    .receive-row-batch { grid-area: batch; }
+    .receive-row-expiry { grid-area: expiry; }
+    .receive-row-batch, .receive-row-expiry { font-size: .8rem; }
+    .receive-row-qty { grid-area: quantity; width: auto; }
+    .receive-row-qty input { width: 3.75rem; }
+    .receive-row-status { grid-area: status; }
+    .receive-remove { grid-area: remove; }
+    .receive-scroll { max-height: clamp(8rem, 35dvh, 20rem); }
+}
 .receive-row-body { padding: 10px 4px 6px; }
 
 /* خلاصه‌ی برداشت؛ حداقل ارتفاع برای پایداری جای دکمه‌ی ثبت */

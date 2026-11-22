@@ -37,10 +37,19 @@ public sealed class ReceiveRow
     [JsonIgnore] public BatchItem? SelectedBatch => Detail?.Batches.FirstOrDefault(b => b.Id == BatchId);
     [JsonIgnore] public bool HasError => RowError is not null || Errors.Count > 0;
 
-    // فقط برای نمایش «ناقص»؛ مرجع اعتبار، سرور است.
     [JsonIgnore]
-    public bool IsComplete => Detail is not null && Quantity >= 1 && (NewProduct is null || !string.IsNullOrWhiteSpace(NewProduct.Name)) && (BatchId is not null
-        || (!string.IsNullOrWhiteSpace(BatchNumber) && (!Detail.RequiresExpiry || !string.IsNullOrWhiteSpace(Expiry))));
+    public string? IncompleteReason => this switch
+    {
+        { Detail: null } => "جزئیات قلم در دسترس نیست",
+        { NewProduct: { } product } when string.IsNullOrWhiteSpace(product.Name) => "نام قلم وارد نشده",
+        { Quantity: < 1 } => "تعداد باید حداقل ۱ باشد",
+        { BatchId: not null, SelectedBatch: null } => "بچ را دوباره انتخاب کنید",
+        { BatchId: null } when string.IsNullOrWhiteSpace(BatchNumber) => "شماره‌ی بچ وارد نشده",
+        { BatchId: null, Detail.RequiresExpiry: true } when string.IsNullOrWhiteSpace(Expiry) => "انقضا وارد نشده",
+        _ => null
+    };
+
+    [JsonIgnore] public bool IsComplete => IncompleteReason is null;
 
     public void ClearErrors()
     {

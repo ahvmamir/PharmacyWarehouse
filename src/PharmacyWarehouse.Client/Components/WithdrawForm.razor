@@ -3,20 +3,22 @@
 @inject ApiAuthenticationStateProvider Session
 @inject ToastService Toasts
 @inject DraftStore Drafts
+@inject ProductsClient ProductsApi
 
 @* فرم برداشت؛ هم در /withdraw و هم در زبانه‌ی «برداشت» صفحه‌ی /stock-io. پیش‌نویس با کلید withdraw ذخیره می‌شود. *@
 <div class="withdraw-page">
+    @if (ShowHistoryLink)
+    {
     <div class="withdraw-user">
         <span class="withdraw-user-name"><AppIcon Name="user" Size="20" /> <bdi>@Session.CurrentUser?.DisplayName</bdi></span>
-        @if (ShowHistoryLink)
-        {
-            <a class="btn btn-quiet" href="my-withdrawals">برداشت‌های من</a>
-        }
+        <a class="btn btn-quiet" href="my-withdrawals">برداشت‌های من</a>
     </div>
+    }
 
     <section class="card-emu">
-        <label for="withdraw-search" class="form-hint">قلم</label>
-        <ProductCombobox @ref="_search" InputId="withdraw-search" OnPick="OnPickAsync" />
+        <label for="withdraw-search" >اسکن بارکد یا جست‌وجوی قلم</label>
+        <ProductCombobox @ref="_search" InputId="withdraw-search" AutoFocus="false" OnPick="OnPickAsync" OnEnterNoMatch="OnBarcodeAsync" />
+        <fieldset class="qr-fields mt-2" disabled="@_busy"><BarcodePhoto OnScan="OnBarcodeAsync" /></fieldset>
 
         @if (_scanError is not null)
         {
@@ -42,10 +44,10 @@
             <div class="form-field">
                 <label for="withdraw-qty">تعداد (جعبه)</label>
                 <div class="withdraw-qty">
-                    <button type="button" class="btn btn-quiet withdraw-step" aria-label="کم کن" disabled="@(_quantity <= 1 || _manual)" @onclick="() => ChangeQuantityAsync(_quantity - 1)">−</button>
-                    <input id="withdraw-qty" type="number" min="1" step="1" inputmode="numeric" class="form-control" dir="ltr" disabled="@_manual"
+                    <button type="button" class="btn btn-quiet withdraw-step" aria-label="کم کن" disabled="@(_busy || _quantity <= 1 || (_manual && _scannedLot is null) || _scanBlocked)" @onclick="() => ChangeQuantityAsync(_quantity - 1)">−</button>
+                    <input id="withdraw-qty" type="number" min="1" step="1" inputmode="numeric" class="form-control" dir="ltr" disabled="@(_busy || (_manual && _scannedLot is null) || _scanBlocked)"
                            value="@_quantity" @onchange="OnQuantityTyped" />
-                    <button type="button" class="btn btn-quiet withdraw-step" aria-label="زیاد کن" disabled="@_manual" @onclick="() => ChangeQuantityAsync(_quantity + 1)">+</button>
+                    <button type="button" class="btn btn-quiet withdraw-step" aria-label="زیاد کن" disabled="@(_busy || (_manual && _scannedLot is null) || _scanBlocked)" @onclick="() => ChangeQuantityAsync(_quantity + 1)">+</button>
                 </div>
                 <FieldError Field="Quantity" Errors="_errors" />
             </div>
@@ -57,9 +59,13 @@
 
             @* خلاصه‌ی FEFO در یک خط. حداقل ارتفاع دارد تا تغییر متن پس از blur دکمه‌ی «ثبت» را جابه‌جا نکند و لمس گم نشود. *@
             <p class="withdraw-summary">
-                @if (_manual)
+                @if (_scanBlocked)
                 {
-                    <span>انتخاب دستی: @string.Join(" + ", ManualSummary(allocation))</span>
+                    <span>برداشت از بچ اسکن‌شده قابل ثبت نیست.</span>
+                }
+                else if (_manual)
+                {
+                    <span>@(_scannedLot is null ? "انتخاب دستی" : "بچ اسکن‌شده"): @string.Join(" + ", ManualSummary(allocation))</span>
                 }
                 else if (allocation.Lines.Count == 0)
                 {
@@ -88,16 +94,11 @@
                 <div class="form-alert" role="alert"><AppIcon Name="warning" /> <span>@_formError</span></div>
             }
 
-            <div class="withdraw-actions">
-                <button type="button" class="btn btn-primary" disabled="@(_busy || !CanSubmit)" @onclick="SubmitAsync">@(_busy ? "در حال ثبت…" : "ثبت برداشت")</button>
-                <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="ResetAsync">انصراف</button>
-            </div>
-            <DraftBar State="_draft" OnClear="ResetAsync" />
         </section>
 
         <FoldSection Title="تغییر بچ، زمان برداشت و یادداشت" Hint="@FoldHint" ForceOpen="@FoldHasContent">
             <h3>از کدام بچ‌ها</h3>
-            @if (!_manual)
+            @if (!_manual || (_scannedLot is not null && !_scanBlocked))
             {
                 <button type="button" class="btn btn-quiet" @onclick="StartManual">تغییر بچ‌ها</button>
             }
@@ -119,7 +120,7 @@
                             }
                         </span>
                         <input type="number" min="0" max="@batch.OnHand" step="1" inputmode="numeric" class="form-control withdraw-line-qty" dir="ltr"
-                               aria-label="تعداد از بچ @batch.BatchNumber" disabled="@blocked"
+                               aria-label="تعداد از بچ @batch.BatchNumber" disabled="@(_busy || blocked || _scannedLot is not null)"
                                value="@ManualQuantity(batch.BatchId)" @onchange="e => SetManual(batch.BatchId, batch.OnHand, e)" />
                     </div>
                 }
@@ -150,11 +151,19 @@
                 </div>
             </div>
         </FoldSection>
+        <footer class="card-emu staff-withdraw-footer receive-actions-line">
+            <button type="button" class="btn btn-primary staff-submit" disabled="@(_busy || !CanSubmit)" @onclick="SubmitAsync">@(_busy ? "در حال ثبت…" : $"ثبت برداشت · {JalaliDate.ToPersianDigits(_quantity.ToString())} جعبه")</button>
+            <fieldset class="qr-fields" disabled="@_busy">
+                <DraftBar State="_draft" OnClear="ResetAsync" />
+            </fieldset>
+        </footer>
     }
 </div>
 
 @code {
     // در /stock-io زبانه‌ی «سابقه‌ی من» همین کار را می‌کند؛ پیوند فقط در صفحه‌ی مستقل /withdraw.
+    [Parameter] public Guid? IntakeId { get; set; }
+    [Parameter] public EventCallback OnCompleted { get; set; }
     [Parameter] public bool ShowHistoryLink { get; set; } = true;
 
     // مقدار = دقیقه‌ی قبل؛ سرور «اکنون منهای این» را حساب می‌کند، پس ساعت گوشی دخیل نیست.
@@ -170,6 +179,7 @@
         public Guid ProductId { get; set; }
         public int Quantity { get; set; } = 1;
         public bool Manual { get; set; }
+        public string? ScannedLot { get; set; }
         public Dictionary<Guid, int> ManualLines { get; set; } = [];
         public string WhenMinutes { get; set; } = "0";
         public string Note { get; set; } = "";
@@ -180,6 +190,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (IntakeId is not null) return;
         _draft = Drafts.Open<WithdrawDraft>("withdraw");
         if (await _draft.LoadAsync() is { ProductId: var id } d && id != Guid.Empty)
         {
@@ -188,7 +199,8 @@
             _note = d.Note ?? "";
             await LoadAllocationAsync(id, _quantity);
 
-            if (_allocation is { } a && d.Manual)
+            if (d.ScannedLot is { } lot) PreferScannedBatch(lot, _quantity);
+            else if (_allocation is { } a && d.Manual)
             {
                 foreach (var (batchId, qty) in d.ManualLines)
                 {
@@ -217,6 +229,7 @@
             ProductId = a.ProductId,
             Quantity = _quantity,
             Manual = _manual,
+            ScannedLot = _scannedLot,
             ManualLines = _manual ? new(_manualLines) : [],
             WhenMinutes = _whenMinutes,
             Note = _note
@@ -234,6 +247,8 @@
 
     private int _quantity = 1;
     private bool _manual;
+    private string? _scannedLot;
+    private bool _scanBlocked;
     private readonly Dictionary<Guid, int> _manualLines = [];
     private string _whenMinutes = "0";
     private string _note = "";
@@ -251,12 +266,12 @@
         _allocation is { } a && SelectedLines.Any(s => a.Available.FirstOrDefault(b => b.BatchId == s.BatchId)?.IsExpired == true);
 
     // جمع خطوط باید با تعداد نمایش‌داده‌شده برابر باشد (تقسیم کهنه یا تعداد نامعتبر ثبت نشود).
-    private bool CanSubmit => _allocation is { } a && !_errors.ContainsKey("Quantity") && (_manual
+    private bool CanSubmit => !_scanBlocked && _allocation is { } a && !_errors.ContainsKey("Quantity") && (_manual
         ? ManualTotal > 0
         : a.Shortfall == 0 && a.Lines.Count > 0 && a.Lines.Sum(l => l.Quantity) == _quantity);
 
     // بخش بازشونده وقتی چیزی غیرپیش‌فرض یا خطایی دارد پنهان نمی‌ماند.
-    private bool FoldHasContent => _manual || MinutesAgo > 0 || !string.IsNullOrWhiteSpace(_note)
+    private bool FoldHasContent => (_manual && _scannedLot is null) || MinutesAgo > 0 || !string.IsNullOrWhiteSpace(_note)
         || _errors.ContainsKey("Lines") || _errors.ContainsKey("Note") || _errors.ContainsKey("OccurredAtUtc");
 
     private string FoldHint => WhenOptions.First(o => o.Minutes == _whenMinutes).Label;
@@ -265,8 +280,23 @@
         .Where(p => p.Value > 0)
         .Select(p => $"{JalaliDate.ToPersianDigits(p.Value.ToString())} جعبه از {allocation.Available.FirstOrDefault(b => b.BatchId == p.Key)?.BatchNumber}");
 
-    private async Task OnPickAsync(ProductListItem item)
+    private async Task OnBarcodeAsync(string text)
     {
+        if (_busy) return;
+        var lookup = await ProductLookup.ByCodeAsync(ProductsApi, text);
+        if (lookup.Product is { } product) await SelectProductAsync(product.Summary, Gs1Scan.Parse(text));
+        else
+        {
+            _scanBlocked = true;
+            _scanError = lookup.Error ?? "قلم این بارکد پیدا نشد. دوباره اسکن یا جست‌وجو کنید.";
+        }
+    }
+
+    private Task OnPickAsync(ProductListItem item) => SelectProductAsync(item, _search?.TakeScan(item.Id));
+
+    private async Task SelectProductAsync(ProductListItem item, Gs1Data? scan)
+    {
+        if (_busy) return;
         _scanError = null;
         if (!item.IsActive)
         {
@@ -275,39 +305,46 @@
             return;
         }
 
-        var scan = _search?.TakeScan(item.Id);
-        await StartProductAsync(item.Id);
-        if (scan?.Batch is { } lot) PreferScannedBatch(lot);
+        var loading = StartProductAsync(item.Id);
+        if (scan?.Batch is not null) _scanBlocked = true;
+        var sequence = _loadSeq;
+        await loading;
+        if (sequence == _loadSeq && scan?.Batch is { } lot) PreferScannedBatch(lot);
     }
 
-    // اسکن GS1 (بخش ۹.۲ spec): جعبه‌ای که در دست است بچ خودش را دارد؛ همان بچ انتخاب می‌شود، نه پیشنهاد FEFO.
-    // بچی که در سیستم موجودی ندارد یعنی ثبت قبلی جابه‌جا بوده؛ FEFO می‌ماند و به انباردار گفته می‌شود.
-    private void PreferScannedBatch(string lot)
+    private void PreferScannedBatch(string lot, int quantity = 1)
     {
         if (_allocation is not { } a) return;
+        _scannedLot = lot;
+        _scanBlocked = true;
+        _manualLines.Clear();
         var key = TextNormalizer.ScanKey(lot);
         var batch = a.Available.FirstOrDefault(b => TextNormalizer.ScanKey(b.BatchNumber) == key);
-        if (batch is null)
+        if (batch is null || batch.OnHand < 1)
         {
-            _scanError = $"بچ روی جعبه ({lot}) در سیستم موجودی ندارد؛ پیشنهاد عادی آمد. به انباردار اطلاع دهید.";
+            _scanError = $"بچ روی جعبه ({lot}) موجودی ندارد. بچ درست را اسکن کنید.";
             return;
         }
-
         if (batch.IsExpired && !a.AllowExpiredWithdrawal)
         {
             _scanError = $"بچ روی جعبه ({lot}) منقضی است و برداشت ندارد.";
             return;
         }
 
-        _manualLines.Clear();
-        _manualLines[batch.BatchId] = 1;
+        _scanError = null;
         _manual = true;
-        _quantity = 1;
+        _quantity = Math.Min(quantity, batch.OnHand);
+        _manualLines[batch.BatchId] = _quantity;
+        _scanBlocked = false;
+        if (quantity > batch.OnHand)
+            _errors = new() { ["Quantity"] = [$"موجودی این بچ {batch.OnHand} جعبه است. تعداد را اصلاح کنید."] };
     }
 
     private async Task StartProductAsync(Guid productId)
     {
         _quantity = 1;
+        _scannedLot = null;
+        _scanBlocked = false;
         _manual = false;
         _manualLines.Clear();
         _note = "";
@@ -347,13 +384,19 @@
         _manual = false;
         _manualLines.Clear();
         if (_allocation is { } a) await LoadAllocationAsync(a.ProductId, _quantity);
+        if (_scannedLot is { } lot) PreferScannedBatch(lot, _quantity);
     }
 
     private async Task ChangeQuantityAsync(int quantity)
     {
         if (_allocation is not { } allocation || quantity < 1) return;
-        _quantity = quantity;
         _errors = [];
+        if (_scannedLot is { } lot)
+        {
+            PreferScannedBatch(lot, quantity);
+            return;
+        }
+        _quantity = quantity;
         await LoadAllocationAsync(allocation.ProductId, quantity);
     }
 
@@ -371,6 +414,8 @@
 
     private void StartManual()
     {
+        if (_scanBlocked) return;
+        _scannedLot = null;
         _manual = true;
         _manualLines.Clear();
         if (_allocation is { } a) foreach (var l in a.Lines) _manualLines[l.BatchId] = l.Quantity;
@@ -379,6 +424,8 @@
 
     private async Task CancelManualAsync()
     {
+        _scannedLot = null;
+        _scanBlocked = false;
         _manual = false;
         _manualLines.Clear();
         _errors = [];
@@ -398,7 +445,12 @@
 
     private async Task ResetAsync()
     {
+        if (_busy) return;
+        _loadSeq++;
+        _loading = false;
         _allocation = null;
+        _scannedLot = null;
+        _scanBlocked = false;
         _scanError = null;
         _formError = null;
         _errors = [];
@@ -413,13 +465,14 @@
         // لمس «ثبت» فیلد تعداد را blur می‌کند و تقسیم دوباره گرفته می‌شود؛ منتظر همان می‌مانیم.
         if (_busy) return;
         await _loadTask;
-        if (_allocation is not { } allocation || !CanSubmit) return;
+        if (_busy || _allocation is not { } allocation || !CanSubmit) return;
 
         _errors = [];
         _formError = null;
 
         var request = new WithdrawalRequest
         {
+            IntakeId = IntakeId,
             ProductId = allocation.ProductId,
             Note = string.IsNullOrWhiteSpace(_note) ? null : _note,
             Lines = SelectedLines.Select(s => new WithdrawalLineRequest
@@ -440,8 +493,9 @@
             var item = result.Value!;
             var text = $"ثبت شد: {item.ProductName} — {JalaliDate.ToPersianDigits(item.TotalQuantity.ToString())} جعبه";
             if (item.IsLate) text += " (ثبت دیرهنگام)";
-            Toasts.Show(text);
+            Toasts.Show(text + (IntakeId is null ? "؛ موجودی کاهش یافت و ثبت در انتظار بررسی انباردار است." : "؛ ثبت فوری تأیید شد."));
             await ResetAsync();
+            await OnCompleted.InvokeAsync();
             return;
         }
 
@@ -454,6 +508,7 @@
             _manual = false;
             _manualLines.Clear();
             await LoadAllocationAsync(allocation.ProductId, _quantity);
+            if (_scannedLot is { } lot) PreferScannedBatch(lot, _quantity);
             _formError = $"{result.ErrorMessage} تقسیم از نو محاسبه شد؛ بررسی کنید و دوباره ثبت کنید.";
         }
     }

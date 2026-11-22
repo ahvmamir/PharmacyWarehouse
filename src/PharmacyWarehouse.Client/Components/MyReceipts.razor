@@ -1,0 +1,53 @@
+@using PharmacyWarehouse.Domain.Stock
+@inject ReceiptsClient ReceiptsApi
+
+<h2>ورودهای من</h2>
+@if (_error is not null)
+{
+    <div class="form-alert" role="alert">@_error</div>
+}
+else if (_items is null)
+{
+    <div class="loading-line">در حال بارگذاری…</div>
+}
+else if (_items.Count == 0)
+{
+    <p class="form-hint">هنوز ورودی ثبت نکرده‌اید.</p>
+}
+else
+{
+    @foreach (var receipt in _items)
+    {
+        <section class="card-emu" @key="receipt.Id">
+            <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+                <bdi>@JalaliDate.Format(receipt.AtUtc)</bdi>
+                <span class="status-badge @(receipt.Status == ReceiptStatus.Approved ? "status-active" : receipt.Status == ReceiptStatus.Rejected ? "status-expired" : "status-pending")">
+                    @(receipt.Status == ReceiptStatus.Approved ? "تأیید شده" : receipt.Status == ReceiptStatus.Rejected ? "رد شده" : "در انتظار بررسی")
+                </span>
+            </div>
+            @foreach (var line in receipt.Lines)
+            {
+                <div class="mt-2" @key="line.Id">
+                    <strong>@line.ProductName</strong>
+                    <small class="cell-sub">بچ <bdi>@line.BatchNumber</bdi> · @JalaliDate.ToPersianDigits(line.Quantity.ToString()) جعبه</small>
+                </div>
+            }
+            @if (receipt.Status == ReceiptStatus.Rejected && !string.IsNullOrWhiteSpace(receipt.ReviewNote))
+            {
+                <div class="form-alert mt-2 mb-0" role="alert">دلیل رد: @receipt.ReviewNote</div>
+            }
+        </section>
+    }
+}
+
+@code {
+    private List<ReceiptItem>? _items;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await ReceiptsApi.MineAsync();
+        if (result.IsSuccess) _items = result.Value!;
+        else _error = result.ErrorMessage ?? "سابقه‌ی ورود دریافت نشد.";
+    }
+}

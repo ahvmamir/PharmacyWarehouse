@@ -21,6 +21,7 @@ public class WarehouseDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>,
     public DbSet<Batch> Batches => Set<Batch>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<Withdrawal> Withdrawals => Set<Withdrawal>();
+    public DbSet<QuickIntake> QuickIntakes => Set<QuickIntake>();
     public DbSet<Receipt> Receipts => Set<Receipt>();
     public DbSet<ReceiptLine> ReceiptLines => Set<ReceiptLine>();
     public DbSet<StocktakePeriod> StocktakePeriods => Set<StocktakePeriod>();
@@ -37,6 +38,14 @@ public class WarehouseDbContext : IdentityDbContext<AppUser, IdentityRole<Guid>,
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<QuickIntake>(item =>
+        {
+            item.Property(x => x.ReviewedAtUtc).IsConcurrencyToken();
+            item.Property(x => x.StockRecordId).IsConcurrencyToken();
+            item.HasIndex(x => x.ReviewedAtUtc);
+            item.HasIndex(x => new { x.UserId, x.CreatedAtUtc });
+            item.HasIndex(x => x.StockRecordId).IsUnique();
+        });
 
         builder.Entity<StorageLocation>(location =>
         {

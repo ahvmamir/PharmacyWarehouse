@@ -63,6 +63,7 @@ if (!builder.Environment.IsDevelopment())
 
 // رهگیر تاریخچه scoped است چون کاربر هر درخواست را از AuditContext می‌خواند.
 builder.Services.AddScoped<AuditContext>();
+builder.Services.AddHostedService<QuickIntakeCleanup>();
 builder.Services.AddScoped<AuditInterceptor>();
 builder.Services.AddScoped<PharmacyWarehouse.Api.Stock.StockLedger>();
 
@@ -248,6 +249,7 @@ app.MapStorageLocationEndpoints();
 app.MapProductEndpoints();
 app.MapReceiptEndpoints();
 app.MapQuickReceiptEndpoints();
+app.MapQuickIntakeEndpoints();
 app.MapReceiptReviewEndpoints();
 app.MapWithdrawalEndpoints();
 app.MapWithdrawalReviewEndpoints();

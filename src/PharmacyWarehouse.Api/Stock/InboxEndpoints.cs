@@ -22,10 +22,12 @@ public static class InboxEndpoints
         int? receipts = null;
 
         if (await permissions.HasAsync(audit.UserId, Permissions.WithdrawalReview))
-            withdrawals = await db.Withdrawals.CountAsync(w => w.Status == WithdrawalStatus.Pending);
+            withdrawals = await db.Withdrawals.CountAsync(w => w.Status == WithdrawalStatus.Pending)
+                + await db.QuickIntakes.CountAsync(x => !x.IsReceipt && x.StockRecordId == null && x.ReviewedAtUtc == null);
 
         if (await permissions.HasAsync(audit.UserId, Permissions.StockReceive))
-            receipts = await db.Receipts.CountAsync(r => r.Status == ReceiptStatus.Pending);
+            receipts = await db.Receipts.CountAsync(r => r.Status == ReceiptStatus.Pending)
+                + await db.QuickIntakes.CountAsync(x => x.IsReceipt && x.StockRecordId == null && x.ReviewedAtUtc == null);
 
         return Results.Ok(new InboxCounts { PendingWithdrawals = withdrawals, PendingReceipts = receipts });
     }

@@ -314,3 +314,20 @@ public static class AuditActions
     public const string Updated = "Updated";
     public const string Deleted = "Deleted";
 }
+
+// Temporary evidence must not be copied into the permanent audit payload.
+public class QuickIntake
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public bool IsReceipt { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public string? Text { get; set; }
+    public byte[]? Photo { get; set; }
+    public string? PhotoType { get; set; }
+    public DateTime? ReviewedAtUtc { get; set; }
+    public Guid? ReviewedById { get; set; }
+    public Guid? StockRecordId { get; set; }
+    public bool Rejected { get; set; }
+    public string? ReviewNote { get; set; }
+}

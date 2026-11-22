@@ -1,3 +1,5 @@
+@using System.Net.Http.Json
+@inject HttpClient Http
 @page "/admin/settings"
 @attribute [Authorize]
 @inject DashboardClient DashboardApi
@@ -36,6 +38,16 @@ else if (_error is null)
 {
     <div class="loading-line">در حال بارگذاری…</div>
 }
+<section class="card-emu">
+    <h2>نگهداری ثبت‌های فوری</h2>
+    @if (_days is not null)
+    {
+        <label for="intake-days">روزهای نگهداری توضیح و عکس بعد از تأیید یا رد</label>
+        <input id="intake-days" type="number" min="1" max="365" class="form-control import-narrow" dir="ltr" @bind="_days" />
+        <button type="button" class="btn btn-primary mt-2" disabled="@(_retentionBusy || _days is < 1 or > 365)" @onclick="SaveRetentionAsync">ذخیره‌ی مهلت</button>
+    }
+    @if (_retentionError is not null) { <p class="field-error" role="alert">@_retentionError</p> }
+</section>
 </RequirePermission>
 
 @code {
@@ -45,7 +57,27 @@ else if (_error is null)
     private string? _error;
     private bool _busy;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    private int? _days;
+    private bool _retentionBusy;
+    private string? _retentionError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        var result = await ApiSender.SendAsync<QuickIntakeRetention>(ct => Http.GetAsync("api/quick-intakes/retention", ct));
+        if (result.IsSuccess) _days = result.Value!.Days;
+        else _retentionError = result.ErrorMessage;
+    }
+
+    private async Task SaveRetentionAsync()
+    {
+        if (_retentionBusy || _days is not (>= 1 and <= 365)) return;
+        _retentionBusy = true;
+        var result = await ApiSender.SendAsync<QuickIntakeRetention>(ct => Http.PutAsJsonAsync("api/quick-intakes/retention", new QuickIntakeRetention(_days.Value), ct));
+        _retentionBusy = false;
+        _retentionError = result.ErrorMessage;
+        if (result.IsSuccess) Toasts.Show("مهلت نگهداری ذخیره شد.");
+    }
 
     private async Task LoadAsync()
     {

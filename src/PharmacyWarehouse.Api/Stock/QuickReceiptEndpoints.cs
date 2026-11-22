@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using PharmacyWarehouse.Api.Auth;
 using PharmacyWarehouse.Api.Data;
@@ -27,9 +28,11 @@ public static class QuickReceiptEndpoints
         app.MapGet($"{ApiRoutes.Receipts}/{{id:guid}}", GetAsync).RequireAuthorization();
     }
 
-    private static async Task<IResult> SubmitAsync(QuickReceiptRequest request, WarehouseDbContext db, StockLedger ledger, AuditContext audit)
+    private static async Task<IResult> SubmitAsync(QuickReceiptRequest request, WarehouseDbContext db, StockLedger ledger, AuditContext audit, HttpContext http, IAuthorizationService auth)
     {
         if (audit.UserId is not { } userId) return ApiProblems.Forbidden("کاربر شناخته نشد.");
+        var (intake, intakeProblem) = await QuickIntakeEndpoints.LoadReviewAsync(request.IntakeId, true, db, http, auth);
+        if (intakeProblem is not null) return intakeProblem;
         if (request.Lines is not { Count: > 0 } lines) return ApiProblems.Validation("Lines", "هیچ ردیفی برای ثبت نیست.");
         if (lines.Count > QuickReceiptRequest.MaxLines) return ApiProblems.Validation("Lines", $"حداکثر {QuickReceiptRequest.MaxLines} ردیف در یک ثبت ممکن است.");
 
@@ -39,6 +42,7 @@ public static class QuickReceiptEndpoints
         var now = DateTime.UtcNow;
         var receipt = new Receipt { Id = Guid.NewGuid(), UserId = userId, AtUtc = now, Note = note };
         var provisional = new Dictionary<string, Product>();
+        var codesSeen = new Dictionary<string, Guid>();
         var batchesSeen = new Dictionary<(Guid Product, string Key), Batch>();
         var errors = new List<ValidationError>();
         var plan = new List<(Product Product, Batch Batch, int Quantity)>();
@@ -96,6 +100,38 @@ public static class QuickReceiptEndpoints
                 }
             }
 
+            if (Gs1Scan.StoredCode(line.NewBarcode) is { } code)
+            {
+                var key = TextNormalizer.ScanKey(code);
+                if (line.ProductId is not null || !product.IsProvisional || code.Length > ProductRules.MaxCode || key is null)
+                {
+                    Error("NewBarcode", "بارکد فقط برای قلم تازه و موقت قابل ثبت است؛ قلم موجود را جست‌وجو کنید.");
+                    continue;
+                }
+
+                var variants = Gs1Scan.CodeVariants(key);
+                key = variants.OrderByDescending(x => x.Length).First();
+                if (codesSeen.TryGetValue(key, out var owner))
+                {
+                    if (owner != product.Id)
+                    {
+                        Error("NewBarcode", "این بارکد در همین فهرست به قلم دیگری داده شده است.");
+                        continue;
+                    }
+                }
+                else
+                {
+                    if (await db.ProductBarcodes.AnyAsync(b => variants.Contains(b.CodeKey)))
+                    {
+                        Error("NewBarcode", "این بارکد قبلاً ثبت شده؛ ردیف را حذف کنید و قلم موجود را دوباره اسکن کنید.");
+                        continue;
+                    }
+
+                    db.ProductBarcodes.Add(new ProductBarcode { Id = Guid.NewGuid(), ProductId = product.Id, Code = key, CodeKey = key });
+                    codesSeen.Add(key, product.Id);
+                }
+            }
+
             // بچ هم‌کلید موجود: به همان اضافه می‌شود؛ وگرنه بچ تازه بدون تاریخ و بدون محل (محل قلم).
             if (!batchesSeen.TryGetValue((product.Id, batchKey), out var batch))
             {
@@ -117,6 +153,11 @@ public static class QuickReceiptEndpoints
 
         if (errors.Count > 0) return ApiProblems.LineErrors(errors, false, false);
 
+        if (intake is not null)
+        {
+            intake.StockRecordId = receipt.Id;
+            receipt.UserId = intake.UserId;
+        }
         db.Receipts.Add(receipt);
         for (var i = 0; i < plan.Count; i++)
         {
