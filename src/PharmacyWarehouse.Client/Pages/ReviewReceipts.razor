@@ -22,7 +22,7 @@
 }
 
 <div class="list-toolbar">
-    <span class="list-toolbar-note">ورودهای در انتظار، قدیمی‌ترین اول</span>
+    <span class="list-toolbar-note">@(History ? "سوابق ورودها" : "ورودهای در انتظار")</span>
     <button type="button" class="btn btn-sm btn-quiet" disabled="@_loading" @onclick="LoadAsync"><AppIcon Name="history" Size="15" /> تازه‌سازی</button>
 </div>
 
@@ -37,21 +37,24 @@
 }
 else if (_items.Count == 0)
 {
-    <div class="table-card"><div class="empty-state"><AppIcon Name="check" Size="40" /><h2>ورودی در انتظار نیست</h2></div></div>
+    <div class="table-card"><div class="empty-state"><AppIcon Name="check" Size="40" /><h2>@(History ? "سابقهٔ ورودی نیست" : "ورودی در انتظار نیست")</h2></div></div>
 }
 else
 {
     @* هر ورود یک ردیف خلاصه؛ تکمیل و تأیید در کشوی کناری (بخش ۱۵.۳ spec). *@
     <section class="table-card table-scroll" tabindex="0" role="region" aria-label="ورودهای در انتظار بررسی">
-        <table class="data-table">
-            <thead><tr><th>ثبت‌کننده</th><th>زمان</th><th>اقلام</th><th></th></tr></thead>
+        <table class="data-table review-table">
+            <thead><tr><th>کاربر</th><th>تاریخ</th><th>ساعت</th><th>اقلام</th>
+                @if (History) { <th>وضعیت</th> } else { <th>اقدام‌ها</th> }
+            </tr></thead>
             <tbody>
                 @foreach (var row in _items)
                 {
                     var provisional = row.Lines.Count(l => l.IsProvisional);
-                    <tr @key="row.Id" class="@(_formErrors.ContainsKey(row.Id) ? "row-selected" : null)">
-                        <td><bdi>@row.UserName</bdi></td>
-                        <td><bdi>@JalaliDate.Format(row.AtUtc)</bdi></td>
+                    <tr @key="row.Id" class="review-click-row @(_formErrors.ContainsKey(row.Id) ? "row-selected" : null)" @onclick="() => Open(row.Id)">
+                        <td><button type="button" class="review-open" @onclick="() => Open(row.Id)" @onclick:stopPropagation><bdi>@row.UserName</bdi></button></td>
+                        <td><bdi>@JalaliDate.FormatDate(row.AtUtc)</bdi></td>
+                        <td><bdi>@JalaliDate.FormatTime(row.AtUtc)</bdi></td>
                         <td>
                             <bdi>@string.Join("، ", row.Lines.Select(l => l.ProductName).Distinct().Take(3))</bdi>@(row.Lines.Count > 3 ? "…" : "")
                             <small class="cell-sub d-block">@JalaliDate.ToPersianDigits(row.Lines.Count.ToString()) ردیف، @JalaliDate.ToPersianDigits(row.Lines.Sum(l => l.Quantity).ToString()) جعبه</small>
@@ -60,7 +63,17 @@ else
                                 <span class="status-badge status-pending">@JalaliDate.ToPersianDigits(provisional.ToString()) قلم موقت</span>
                             }
                         </td>
-                        <td class="text-start"><button type="button" class="btn btn-sm btn-primary" @onclick="() => _openId = row.Id"><AppIcon Name="search" /> بررسی</button></td>
+                        @if (History)
+                        {
+                            <td><span class="status-badge @(row.Status == ReceiptStatus.Approved ? "status-active" : "status-expired")">@(row.Status == ReceiptStatus.Approved ? "تأیید شده" : "رد شده")</span></td>
+                        }
+                        else
+                        {
+                            <td class="review-actions" @onclick:stopPropagation>
+                                <button type="button" class="icon-button review-approve" aria-label="تأیید ورود" title="تأیید ورود" disabled="@_busy" @onclick="() => ApproveAsync(row)"><AppIcon Name="check" /></button>
+                                <button type="button" class="icon-button review-reject" aria-label="رد ورود" title="رد ورود" disabled="@_busy" @onclick="() => StartReject(row)"><AppIcon Name="close" /></button>
+                            </td>
+                        }
                     </tr>
                 }
             </tbody>
@@ -72,9 +85,24 @@ else
 {
     var edits = _edits[receipt.Id];
     var dirty = edits.Any(e => e.Changed);
-    <ModalDialog Side="true" Wide="true" Title="@($"ورود {receipt.UserName} — {JalaliDate.Format(receipt.AtUtc)}")" OnClose="() => _openId = null">
+    <ModalDialog Wide="true" Title="@($"ورود {receipt.UserName} — {JalaliDate.Format(receipt.AtUtc)}")" OnClose="() => _openId = null">
+            <ChildContent>
                 @if (!string.IsNullOrEmpty(receipt.Note)) { <div class="cell-sub">یادداشت: @receipt.Note</div> }
 
+                @if (!_editing || History)
+                {
+                    <table class="data-table review-table">
+                        <thead><tr><th>عنوان قلم</th><th>تعداد</th><th>شمارهٔ بچ</th><th>انقضا</th></tr></thead>
+                        <tbody>
+                            @foreach (var line in receipt.Lines)
+                            {
+                                <tr><td>@line.ProductName</td><td>@JalaliDate.ToPersianDigits(line.Quantity.ToString())</td><td><bdi>@line.BatchNumber</bdi></td><td>@(line.ExpiryText ?? "—")</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
                 @foreach (var edit in edits)
                 {
                     var line = edit.Source;
@@ -147,16 +175,30 @@ else
                     </div>
                 }
 
+                }
                 @if (_formErrors.TryGetValue(receipt.Id, out var formError))
                 {
                     <div class="form-alert mt-2" role="alert">@formError</div>
                 }
 
-                <div class="mt-2 d-flex gap-2 flex-wrap">
-                    <button type="button" class="btn btn-primary" disabled="@(_busy || !dirty)" @onclick="() => SaveAsync(receipt)"><AppIcon Name="check" /> ذخیره‌ی تغییرات</button>
-                    <button type="button" class="btn btn-primary" disabled="@(_busy || dirty)" title="@(dirty ? "ابتدا تغییرات را ذخیره کنید" : "")" @onclick="() => ApproveAsync(receipt)"><AppIcon Name="check" /> تأیید</button>
-                    <button type="button" class="btn btn-quiet" disabled="@(_busy || dirty)" @onclick="() => StartReject(receipt)"><AppIcon Name="close" /> رد…</button>
-                </div>
+            </ChildContent>
+            <Footer>
+                @if (!History)
+                {
+                    <div class="review-footer">
+                        @if (_editing)
+                        {
+                            <button type="button" class="icon-button review-edit" aria-label="ذخیرهٔ تغییرات" title="ذخیرهٔ تغییرات" disabled="@(_busy || !dirty)" @onclick="() => SaveAsync(receipt)"><AppIcon Name="check" /></button>
+                        }
+                        else
+                        {
+                            <button type="button" class="icon-button review-edit" aria-label="ویرایش" title="ویرایش" disabled="@_busy" @onclick="() => _editing = true"><AppIcon Name="edit" /></button>
+                        }
+                        <button type="button" class="icon-button review-approve" aria-label="تأیید ورود" title="تأیید ورود" disabled="@(_busy || dirty)" @onclick="() => ApproveAsync(receipt)"><AppIcon Name="check" /></button>
+                        <button type="button" class="icon-button review-reject" aria-label="رد ورود" title="رد ورود" disabled="@(_busy || dirty)" @onclick="() => StartReject(receipt)"><AppIcon Name="close" /></button>
+                    </div>
+                }
+            </Footer>
     </ModalDialog>
 }
 
@@ -183,6 +225,14 @@ else
 @code {
     // در «کارتابل» یا زبانه‌ی «سابقه‌ی من» بدون عنوان صفحه نمایش داده می‌شود.
     [Parameter] public bool Embedded { get; set; }
+    [Parameter] public bool History { get; set; }
+    private bool _editing;
+
+    private void Open(Guid id)
+    {
+        _editing = _edits.TryGetValue(id, out var edits) && edits.Any(e => e.Changed);
+        _openId = id;
+    }
 
     // حالت ویرایش یک ردیف؛ مقدارهای اولیه از ReceiptLineItem. Expiry خالی = بدون تغییر.
     private sealed class LineEdit
@@ -241,7 +291,7 @@ else
     private async Task LoadAsync()
     {
         _loading = true;
-        var result = await ReceiptsApi.PendingAsync();
+        var result = History ? await ReceiptsApi.ReviewedAsync() : await ReceiptsApi.PendingAsync();
         _loading = false;
         if (!result.IsSuccess)
         {
@@ -300,6 +350,7 @@ else
         if (result.IsSuccess)
         {
             Replace(result.Value!);
+            _editing = false;
             Toasts.Show("تغییرات ذخیره شد.");
             return;
         }
@@ -335,6 +386,7 @@ else
         }
 
         _formErrors[receipt.Id] = result.ErrorMessage;
+        Open(receipt.Id);
         var lines = _edits[receipt.Id];
         foreach (var (key, messages) in result.Problem?.Errors ?? [])
         {

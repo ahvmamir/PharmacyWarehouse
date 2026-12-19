@@ -64,14 +64,23 @@ else
     }
     @if (Active == "mine")
     {
-        <QuickIntakeList />
-        @if (CanReceive)
+        <div class="tab-bar" role="tablist" aria-label="نوع عملیات در سابقهٔ من">
+            @if (CanReceive)
+            {
+                <button type="button" class="tab @(MineReceipts ? "active" : "")" role="tab" aria-selected="@(MineReceipts ? "true" : "false")" @onclick="() => _mineReceipt = true">ورودی‌ها</button>
+            }
+            @if (CanWithdraw)
+            {
+                <button type="button" class="tab @(!MineReceipts ? "active" : "")" role="tab" aria-selected="@(!MineReceipts ? "true" : "false")" @onclick="() => _mineReceipt = false">خروجی‌ها</button>
+            }
+        </div>
+        <QuickIntakeList @key="MineReceipts" MineDirection="@MineReceipts" />
+        @if (MineReceipts)
         {
             <MyReceipts />
         }
-        @if (CanWithdraw)
+        else if (CanWithdraw)
         {
-            <h2>برداشت‌های من</h2>
             <MyWithdrawals Embedded="true" />
         }
     }
@@ -80,6 +89,8 @@ else
 @code {
     [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
 
+    private bool _mineReceipt = true;
+    private bool MineReceipts => CanReceive && (_mineReceipt || !CanWithdraw);
     private bool _rushIn;
     private bool _rushOut;
 

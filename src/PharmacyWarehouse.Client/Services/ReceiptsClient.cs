@@ -23,6 +23,9 @@ public sealed class ReceiptsClient
     public Task<ApiResult<List<ReceiptItem>>> PendingAsync(int take = 100) =>
         ApiSender.SendAsync<List<ReceiptItem>>(ct => _http.GetAsync($"{ApiRoutes.ReceiptsPending}?take={take}", ct));
 
+    public Task<ApiResult<List<ReceiptItem>>> ReviewedAsync(int take = 100) =>
+        ApiSender.SendAsync<List<ReceiptItem>>(ct => _http.GetAsync($"{ApiRoutes.ReceiptsPending}?reviewed=true&take={take}", ct));
+
     public Task<ApiResult<ReceiptItem>> GetAsync(Guid id) =>
         ApiSender.SendAsync<ReceiptItem>(ct => _http.GetAsync(ApiRoutes.ReceiptById(id), ct));
 

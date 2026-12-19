@@ -25,7 +25,20 @@ else
         </div>
     </div>
 
-    @if (CanWithdrawals && CanReceipts)
+    @if (Active == "history")
+    {
+        <div class="tab-bar" role="tablist" aria-label="نوع عملیات در سوابق">
+            @if (CanReceipts)
+            {
+                <button type="button" class="tab @(HistoryReceipts ? "active" : "")" role="tab" aria-selected="@(HistoryReceipts ? "true" : "false")" @onclick='() => SelectHistory("in")'>ورودها</button>
+            }
+            @if (CanWithdrawals)
+            {
+                <button type="button" class="tab @(!HistoryReceipts ? "active" : "")" role="tab" aria-selected="@(!HistoryReceipts ? "true" : "false")" @onclick='() => SelectHistory("out")'>برداشت‌ها</button>
+            }
+        </div>
+    }
+    else if (CanWithdrawals && CanReceipts)
     {
         <div class="tab-bar" role="tablist">
             <button type="button" role="tab" aria-selected="@(Active == "out" ? "true" : "false")" class="tab @(Active == "out" ? "active" : "")" @onclick='() => SelectTab("out")'><AppIcon Name="download" />
@@ -37,14 +50,27 @@ else
         </div>
     }
 
-    @if (Active == "out")
+    @if (Active == "history")
     {
-        <QuickIntakeList @key="Active" Review="true" IsReceipt="false" />
+        @if (HistoryReceipts)
+        {
+            <QuickIntakeList @key="HistoryReceipts" Review="true" Reviewed="true" IsReceipt="true" />
+            <ReviewReceipts @key="Active" Embedded="true" History="true" />
+        }
+        else
+        {
+            <QuickIntakeList @key="HistoryReceipts" Review="true" Reviewed="true" IsReceipt="false" />
+            <ReviewWithdrawals @key="Active" Embedded="true" History="true" />
+        }
+    }
+    else if (Active == "out")
+    {
+        <QuickIntakeList @key="Active" Review="true" Reviewed="false" IsReceipt="false" />
         <ReviewWithdrawals Embedded="true" />
     }
     else
     {
-        <QuickIntakeList @key="Active" Review="true" IsReceipt="true" OnChanged="RefreshReceiptsAsync" />
+        <QuickIntakeList @key="Active" Review="true" Reviewed="false" IsReceipt="true" OnChanged="RefreshReceiptsAsync" />
         <ReviewReceipts @key="_receiptRefresh" Embedded="true" />
     }
 }
@@ -53,7 +79,11 @@ else
     [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
 
     private int _receiptRefresh;
-    private string? _selected;
+    [SupplyParameterFromQuery(Name = "kind")] public string? Kind { get; set; }
+    private bool HistoryReceipts => CanReceipts && (Kind != "out" || !CanWithdrawals);
+
+    private void SelectHistory(string kind) =>
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("kind", kind), replace: true);
 
     private async Task RefreshReceiptsAsync()
     {
@@ -69,7 +99,8 @@ else
     {
         get
         {
-            var wanted = _selected ?? (Tab == "in" ? "in" : "out");
+            if (Tab == "history") return "history";
+            var wanted = Tab == "in" ? "in" : "out";
             if (wanted == "in" && CanReceipts) return "in";
             return CanWithdrawals ? "out" : "in";
         }
@@ -79,7 +110,6 @@ else
 
     private async Task SelectTab(string tab)
     {
-        _selected = tab;
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("tab", tab == "in" ? "in" : null), replace: true);
         _counts = (await InboxApi.CountsAsync()).Value;
     }

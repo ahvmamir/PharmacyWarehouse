@@ -23,6 +23,17 @@
             @if (CanInbox)
             {
                 @Item("inbox", "check", "کارتابل", badge: InboxTotal)
+                <div class="warehouse-nav-branch" role="group" aria-label="زیرگزینه‌های کارتابل">
+                    @if (Session.Can(Permissions.StockReceive))
+                    {
+                        @Item("inbox?tab=in", "upload", "ورودها", nested: true)
+                    }
+                    @if (Session.Can(Permissions.WithdrawalReview))
+                    {
+                        @Item("inbox?tab=out", "download", "برداشت‌ها", nested: true)
+                    }
+                    @Item("inbox?tab=history", "history", "سوابق ورودها و برداشت‌ها", nested: true)
+                </div>
             }
             @if (Session.Can(Permissions.WithdrawalCreate) || Session.Can(Permissions.ReceiptSubmit))
             {
@@ -83,6 +94,16 @@
     private RenderFragment Item(string href, string icon, string title, bool nested = false, int badge = 0) => __builder =>
     {
         var label = badge > 0 ? $"{title}، {badge} مورد در انتظار" : title;
+        @if (href.StartsWith("inbox?", StringComparison.Ordinal))
+        {
+            var active = Navigation.ToBaseRelativePath(Navigation.Uri).Split('&')[0] == href;
+            <a class="sidebar-link warehouse-nav-child @(active ? "active" : "")" href="@href" title="@label" aria-label="@label"
+               aria-current="@(active ? "page" : null)" @onclick="CloseDrawerAsync">
+                <AppIcon Name="@icon" /><span class="nav-text">@title</span>
+            </a>
+        }
+        else
+        {
         <NavLink class="@(nested ? "sidebar-link warehouse-nav-child" : "sidebar-link")" href="@href" title="@label" aria-label="@label" @onclick="CloseDrawerAsync">
             <AppIcon Name="@icon" /><span class="nav-text">@title</span>
             @if (badge > 0)
@@ -90,6 +111,7 @@
                 <span class="nav-badge" aria-hidden="true">@JalaliDate.ToPersianDigits(badge > 99 ? "99+" : badge.ToString())</span>
             }
         </NavLink>
+        }
     };
 
     protected override void OnInitialized()
@@ -108,7 +130,11 @@
 
     private Task CloseDrawerAsync() => DrawerOpen ? OnClose.InvokeAsync() : Task.CompletedTask;
     private Task OnDrawerKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? CloseDrawerAsync() : Task.CompletedTask;
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(() => RefreshInboxAsync());
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        await RefreshInboxAsync();
+    });
     private void OnStatusChanged() => _ = InvokeAsync(() => RefreshInboxAsync(force: true));
 
     private async Task RefreshInboxAsync(bool force = false)

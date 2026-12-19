@@ -74,7 +74,7 @@ public static class QuickIntakeEndpoints
         _ => null
     };
 
-    private static async Task<IResult> ListAsync(bool review, bool? receipt, WarehouseDbContext db, AuditContext audit,
+    private static async Task<IResult> ListAsync(bool review, bool? receipt, bool? reviewed, WarehouseDbContext db, AuditContext audit,
         HttpContext http, IAuthorizationService auth)
     {
         if (audit.UserId is not { } user) return ApiProblems.Forbidden("کاربر شناخته نشد.");
@@ -86,11 +86,17 @@ public static class QuickIntakeEndpoints
                 return ApiProblems.Forbidden("اجازه‌ی بررسی ندارید.");
             query = query.Where(x => x.IsReceipt == direction && (x.ReviewedAtUtc == null || x.ReviewedAtUtc > cutoff));
         }
-        else query = query.Where(x => x.UserId == user);
+        else
+        {
+            query = query.Where(x => x.UserId == user);
+            if (receipt is { } direction) query = query.Where(x => x.IsReceipt == direction);
+        }
+
+        if (reviewed is { } finished) query = query.Where(x => (x.ReviewedAtUtc != null) == finished);
 
         var items = await (from x in query
                            join u in db.Users.AsNoTracking() on x.UserId equals u.Id
-                           orderby x.ReviewedAtUtc != null, x.StockRecordId != null, x.CreatedAtUtc descending, x.Id
+                           orderby x.CreatedAtUtc descending, x.Id descending
                            select new QuickIntakeItem(x.Id, x.IsReceipt, x.CreatedAtUtc, u.UserName ?? "",
                                x.ReviewedAtUtc == null || x.ReviewedAtUtc > cutoff ? x.Text : null,
                                (x.ReviewedAtUtc == null || x.ReviewedAtUtc > cutoff) && x.Photo != null,

@@ -27,11 +27,11 @@ public static class ReceiptReviewEndpoints
         group.MapPost("{id:guid}/reject", RejectAsync);
     }
 
-    private static async Task<IResult> PendingAsync(WarehouseDbContext db, int take = 100)
+    private static async Task<IResult> PendingAsync(WarehouseDbContext db, int take = 100, bool reviewed = false)
     {
         take = Math.Clamp(take, 1, MaxListTake);
-        var page = await db.Receipts.AsNoTracking().Where(r => r.Status == ReceiptStatus.Pending)
-            .OrderBy(r => r.AtUtc).ThenBy(r => r.Id).Take(take).ToListAsync();
+        var page = await db.Receipts.AsNoTracking().Where(r => reviewed ? r.Status != ReceiptStatus.Pending : r.Status == ReceiptStatus.Pending)
+            .OrderByDescending(r => r.AtUtc).ThenByDescending(r => r.Id).Take(take).ToListAsync();
         return Results.Ok(await QuickReceiptEndpoints.ToItemsAsync(db, page));
     }
 

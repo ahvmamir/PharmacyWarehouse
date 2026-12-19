@@ -7,7 +7,7 @@
     <h2>ثبت‌های فوری</h2>
 }
 @if (_error is not null) { <div class="form-alert" role="alert">@_error</div> }
-@if (_items is { Count: 0 } && Review) { <p class="form-hint">ثبت فوری در انتظار نیست.</p> }
+@if (_items is { Count: 0 } && Review) { <p class="form-hint">@(Reviewed == true ? "سابقهٔ ثبت فوری وجود ندارد." : "ثبت فوری در انتظار نیست.")</p> }
 
 @if (_items is not null)
 {
@@ -62,6 +62,8 @@
 @code {
     [Parameter] public EventCallback OnChanged { get; set; }
     [Parameter] public bool Review { get; set; }
+    [Parameter] public bool? Reviewed { get; set; }
+    [Parameter] public bool? MineDirection { get; set; }
     [Parameter] public bool IsReceipt { get; set; }
     private List<QuickIntakeItem>? _items;
     private Guid? _selected;
@@ -76,7 +78,9 @@
 
     private async Task LoadAsync()
     {
-        var uri = $"api/quick-intakes?review={Review}&receipt={IsReceipt}";
+        var uri = $"api/quick-intakes?review={Review}";
+        if ((Review ? IsReceipt : MineDirection) is { } direction) uri += $"&receipt={direction}";
+        if (Reviewed is { } reviewed) uri += $"&reviewed={reviewed}";
         var result = await ApiSender.SendAsync<List<QuickIntakeItem>>(ct => Http.GetAsync(uri, ct));
         if (result.IsSuccess) { _items = result.Value; _error = null; }
         else _error = result.ErrorMessage;

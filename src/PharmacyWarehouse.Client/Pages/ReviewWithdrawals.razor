@@ -22,12 +22,15 @@
 
 @* فیلتر وضعیت و تازه‌سازی در یک ردیف (بازخورد امیر ۲۰۲۶-۱۱-۱۶). *@
 <div class="list-toolbar">
+    @if (!Embedded)
+    {
     <div class="seg-tabs" role="tablist" aria-label="وضعیت">
         @foreach (var (value, label) in Tabs)
         {
             <button type="button" role="tab" class="@(_status == value ? "active" : null)" aria-selected="@(_status == value ? "true" : "false")" @onclick="() => SwitchAsync(value)"><AppIcon Name="filter" /> @label</button>
         }
     </div>
+    }
     <button type="button" class="btn btn-sm btn-quiet" disabled="@_loading" @onclick="LoadAsync"><AppIcon Name="history" Size="15" /> تازه‌سازی</button>
 </div>
 
@@ -58,9 +61,45 @@ else
         </div>
     }
 
-    @foreach (var item in _items)
-    {
-        <section class="card-emu" @key="item.Id">
+    <section class="table-card table-scroll" tabindex="0" role="region" aria-label="برداشت‌ها">
+        <table class="data-table review-table">
+            <thead><tr>
+                @if (_status == "Pending") { <th><span class="visually-hidden">انتخاب</span></th> }
+                <th>کاربر</th><th>تاریخ</th><th>ساعت</th><th>اقلام</th><th>وضعیت</th>
+                @if (_status == "Pending") { <th>اقدام‌ها</th> }
+            </tr></thead>
+            <tbody>
+            @foreach (var row in _items)
+            {
+                <tr @key="row.Id" class="review-click-row" @onclick="() => _openId = row.Id">
+                    @if (_status == "Pending")
+                    {
+                        <td @onclick:stopPropagation><input type="checkbox" class="form-check-input" aria-label="انتخاب برداشت"
+                            checked="@_selected.Contains(row.Id)" @onchange="() => ToggleOne(row.Id)" /></td>
+                    }
+                    <td><button type="button" class="review-open" @onclick="() => _openId = row.Id" @onclick:stopPropagation><bdi>@row.UserName</bdi></button></td>
+                    <td><bdi>@JalaliDate.FormatDate(row.AtUtc)</bdi></td>
+                    <td><bdi>@JalaliDate.FormatTime(row.AtUtc)</bdi></td>
+                    <td>@row.ProductName <small class="cell-sub">@JalaliDate.ToPersianDigits(row.TotalQuantity.ToString()) جعبه</small></td>
+                    <td><span class="status-badge @StatusClass(row.Status)">@StatusText(row.Status)</span></td>
+                    @if (row.Status == WithdrawalStatus.Pending && _status == "Pending")
+                    {
+                        <td class="review-actions" @onclick:stopPropagation>
+                            <button type="button" class="icon-button review-approve" title="تأیید برداشت" aria-label="تأیید برداشت" disabled="@_busy" @onclick="() => ApproveAsync(row)"><AppIcon Name="check" /></button>
+                            <button type="button" class="icon-button review-reject" title="رد برداشت" aria-label="رد برداشت" disabled="@_busy" @onclick="() => StartReject(row)"><AppIcon Name="close" /></button>
+                        </td>
+                    }
+                </tr>
+            }
+            </tbody>
+        </table>
+    </section>
+}
+
+@if (_items?.FirstOrDefault(row => row.Id == _openId) is { } item)
+{
+        <ModalDialog Wide="true" Title="@($"برداشت {item.UserName}")" OnClose="() => _openId = null">
+            <ChildContent>
             <div class="d-flex align-items-center gap-2">
                 @if (_status == "Pending")
                 {
@@ -81,13 +120,16 @@ else
                 @if (item.AfterStocktake) { <span class="status-badge status-pending" title="احتمالاً در انبارگردانی به‌عنوان کسری اصلاح شده؛ بررسی کنید">پس از انبارگردانی</span> }
                 @if (item.SelfReviewed) { <span class="status-badge" title="ثبت‌کننده خودش بررسی کرده است">بررسی توسط خود ثبت‌کننده</span> }
             </div>
-            @foreach (var line in item.Lines)
-            {
-                <div class="cell-sub">
-                    <bdi>@line.BatchNumber</bdi> — انقضا: @(line.ExpiryText ?? "—") — @JalaliDate.ToPersianDigits(line.Quantity.ToString()) جعبه
-                    @if (line.IsExpired) { <span class="status-badge status-expired">منقضی</span> }
-                </div>
-            }
+            <table class="data-table review-table">
+                <thead><tr><th>عنوان قلم</th><th>تعداد</th><th>شمارهٔ بچ</th><th>انقضا</th></tr></thead>
+                <tbody>
+                    @foreach (var line in item.Lines)
+                    {
+                        <tr><td>@item.ProductName</td><td>@JalaliDate.ToPersianDigits(line.Quantity.ToString())</td>
+                            <td><bdi>@line.BatchNumber</bdi></td><td>@(line.ExpiryText ?? "—")</td></tr>
+                    }
+                </tbody>
+            </table>
             @if (!string.IsNullOrEmpty(item.Note))
             {
                 <div class="cell-sub">یادداشت ثبت‌کننده: @item.Note</div>
@@ -99,15 +141,17 @@ else
                     @if (!string.IsNullOrEmpty(item.ReviewNote)) { <span> — @item.ReviewNote</span> }
                 </div>
             }
-            else
+            </ChildContent>
+            <Footer>
+            @if (item.Status == WithdrawalStatus.Pending)
             {
-                <div class="mt-2 d-flex gap-2">
-                    <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="() => ApproveAsync(item)"><AppIcon Name="check" /> تأیید</button>
-                    <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="() => StartReject(item)"><AppIcon Name="close" /> رد…</button>
+                <div class="review-footer">
+                    <button type="button" class="icon-button review-approve" title="تأیید برداشت" aria-label="تأیید برداشت" disabled="@_busy" @onclick="() => ApproveAsync(item)"><AppIcon Name="check" /></button>
+                    <button type="button" class="icon-button review-reject" title="رد برداشت" aria-label="رد برداشت" disabled="@_busy" @onclick="() => StartReject(item)"><AppIcon Name="close" /></button>
                 </div>
             }
-        </section>
-    }
+            </Footer>
+        </ModalDialog>
 }
 
 @if (_rejecting is { } target)
@@ -138,6 +182,8 @@ else
 @code {
     // در «کارتابل» یا زبانه‌ی «سابقه‌ی من» بدون عنوان صفحه نمایش داده می‌شود.
     [Parameter] public bool Embedded { get; set; }
+    [Parameter] public bool History { get; set; }
+    private Guid? _openId;
 
     private static readonly (string Value, string Label)[] Tabs =
         [("Pending", "در انتظار"), ("Approved", "تأییدشده"), ("Rejected", "ردشده")];
@@ -155,7 +201,11 @@ else
 
     private bool AllSelected => _items is { Count: > 0 } && _items.All(i => _selected.Contains(i.Id));
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        if (History) _status = "Reviewed";
+        return LoadAsync();
+    }
 
     private async Task LoadAsync()
     {

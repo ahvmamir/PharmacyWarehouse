@@ -23,36 +23,32 @@ public static class WithdrawalReviewEndpoints
     }
 
     // status: Pending (پیش‌فرض)، Approved، Rejected یا all؛ فقط همین نام‌ها (عدد یا فهرست جداشده با ویرگول رد می‌شود).
-    // بررسی‌نشده‌ها قدیمی‌ترین اول (نوبت)، بقیه تازه‌ترین اول. صفحه‌بندی در SQL است، نه در حافظه.
+    // تازه‌ترین ثبت‌ها پیش از محدود کردن نتیجه مرتب می‌شوند.
     private static async Task<IResult> ListAsync(WarehouseDbContext db, string? status, int take = 100)
     {
         take = Math.Clamp(take, 1, MaxListTake);
         var query = db.Withdrawals.AsNoTracking().AsQueryable();
-        bool pending;
         switch (status?.Trim().ToLowerInvariant())
         {
             case null or "" or "pending":
-                pending = true;
                 query = query.Where(w => w.Status == WithdrawalStatus.Pending);
                 break;
             case "approved":
-                pending = false;
                 query = query.Where(w => w.Status == WithdrawalStatus.Approved);
                 break;
             case "rejected":
-                pending = false;
                 query = query.Where(w => w.Status == WithdrawalStatus.Rejected);
                 break;
+            case "reviewed":
+                query = query.Where(w => w.Status != WithdrawalStatus.Pending);
+                break;
             case "all":
-                pending = false;
                 break;
             default:
                 return ApiProblems.Validation("Status", "وضعیت نامعتبر است.");
         }
 
-        var page = await (pending
-            ? query.OrderBy(w => w.AtUtc).ThenBy(w => w.Id)
-            : query.OrderByDescending(w => w.AtUtc).ThenByDescending(w => w.Id)).Take(take).ToListAsync();
+        var page = await query.OrderByDescending(w => w.AtUtc).ThenByDescending(w => w.Id).Take(take).ToListAsync();
         return Results.Ok(await WithdrawalEndpoints.ToItemsAsync(db, page));
     }
 

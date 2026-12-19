@@ -297,14 +297,14 @@ public class WithdrawalReviewTests : ApiTestBase
         Assert.Equal(HttpStatusCode.BadRequest, (await Keeper.GetAsync(ApiRoutes.WithdrawalReviewList + "?status=" + status)).StatusCode);
 
     [Fact]
-    public async Task ReviewList_PendingOrder_IsOldestFirst()
+    public async Task ReviewList_PendingOrder_IsNewestFirst()
     {
         var (_, _, _, first) = await WithdrawalAsync(name: "TEST-DRUG-R14");
         var (_, _, _, second) = await WithdrawalAsync(name: "TEST-DRUG-R15");
 
         var pending = (await Keeper.GetFromJsonAsync<List<WithdrawalItem>>(ApiRoutes.WithdrawalReviewList))!;
 
-        Assert.Equal([first.Id, second.Id], pending.Select(w => w.Id));
+        Assert.Equal([second.Id, first.Id], pending.Select(w => w.Id));
     }
 
     [Fact]

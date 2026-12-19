@@ -278,6 +278,16 @@
 .qr-row .qr-barcode { grid-column: 1 / -1; margin-block-start: -4px; }
 .qr-row .qr-name strong { display: flex; align-items: center; min-height: var(--warehouse-target); }
 .qr-row .form-control, .qr-row .qr-remove { min-height: var(--warehouse-target); }
+.review-click-row { cursor: pointer; }
+.review-open { padding: 0; border: 0; background: transparent; color: var(--warehouse-tools-nav); text-align: start; font: inherit; }
+.review-open:hover { text-decoration: underline; }
+.review-actions { white-space: nowrap; }
+.review-actions .icon-button, .review-footer .icon-button { min-width: var(--warehouse-target); min-height: var(--warehouse-target); }
+.review-approve { color: #08614e; background: #d7f0e5; }
+.review-reject { color: #9c3333; background: #f9dede; }
+.review-edit { color: #15539b; background: #e0edff; }
+.review-footer { display: flex; justify-content: flex-end; gap: 6px; }
+.review-table th { background: color-mix(in srgb, var(--warehouse-nav-operation) 23%, var(--surface)); }
 .stock-mode-tabs { justify-content: center; }
 .stock-intake-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 29rem; align-items: start; }
 .stock-intake-card { display: flex; flex-direction: column; aspect-ratio: 1; min-width: 0; min-height: 0; box-sizing: border-box; gap: 7px; padding: 9px; border: 1px solid var(--line); border-radius: var(--warehouse-radius); background: var(--surface); }
