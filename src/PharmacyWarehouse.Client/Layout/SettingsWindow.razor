@@ -1,0 +1,134 @@
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+@inject ApiAuthenticationStateProvider Session
+
+<dialog @ref="_dialog" class="warehouse-settings" aria-labelledby="warehouse-settings-title" @oncancel="OnClose" @oncancel:preventDefault>
+    <header class="warehouse-settings-heading">
+        @if (Current is { } entry)
+        {
+            <button type="button" class="icon-button" title="بازگشت" aria-label="بازگشت به بخش تنظیمات" @onclick="() => SelectGroup(entry.Group)">
+                <AppIcon Name="chevron-right" />
+            </button>
+        }
+        <h1 id="warehouse-settings-title">تنظیمات</h1>
+        <button type="button" class="icon-button warehouse-settings-close" title="بستن" aria-label="بستن تنظیمات" @onclick="OnClose">
+            <AppIcon Name="close" />
+        </button>
+    </header>
+    <div class="warehouse-settings-grid">
+        <nav class="warehouse-settings-nav" aria-label="بخش‌های تنظیمات">
+            @foreach (var group in Groups.Where(group => Available.Any(e => e.Group == group.Name)))
+            {
+                <button type="button" aria-current="@(SelectedGroup == group.Name ? "page" : null)" @onclick="() => SelectGroup(group.Name)">
+                    <AppIcon Name="@group.Icon" /><span>@group.Name</span>
+                </button>
+            }
+        </nav>
+        <section class="warehouse-settings-body">
+            <div class="warehouse-settings-search" role="search">
+                <label for="warehouse-settings-search"><AppIcon Name="search" /> جست‌وجو در تنظیمات</label>
+                <input id="warehouse-settings-search" type="search" placeholder="نام تنظیم موردنظر" autocomplete="off"
+                       @bind="_query" @bind:event="oninput" @onkeydown="SearchKey" />
+                @if (!string.IsNullOrWhiteSpace(_query))
+                {
+                    <div class="warehouse-settings-results">
+                        @if (Results.Length == 0)
+                        {
+                            <p role="status">تنظیمی پیدا نشد.</p>
+                        }
+                        @foreach (var result in Results)
+                        {
+                            @SettingLink(result, showGroup: true)
+                        }
+                    </div>
+                }
+            </div>
+            @if (Current is null)
+            {
+                <h2>@SelectedGroup</h2>
+                <div class="warehouse-settings-list">
+                    @foreach (var setting in Available.Where(e => e.Group == SelectedGroup))
+                    {
+                        @SettingLink(setting)
+                    }
+                </div>
+            }
+            else
+            {
+                @ChildContent
+            }
+        </section>
+    </div>
+    @Notifications
+</dialog>
+
+@code {
+    [Parameter] public string Path { get; set; } = "settings";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? Notifications { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnGroup { get; set; }
+    [Parameter] public string? Group { get; set; }
+
+    private ElementReference _dialog;
+    private string _query = "";
+    private string? _previousPath;
+    private static readonly (string Name, string Icon)[] Groups =
+        [("حساب و دستگاه", "user"), ("دسترسی", "key"), ("داده", "storage"), ("برنامه", "wrench")];
+
+    private sealed record Setting(string Path, string Title, string Icon, string Group, params string[] Permissions);
+    private static readonly Setting[] Entries =
+    [
+        new("account", "حساب من", "user", "حساب و دستگاه"),
+        new("device-certificate", "گواهی دستگاه‌ها", "verified", "حساب و دستگاه"),
+        new("admin/users", "کاربران", "users", "دسترسی", Permissions.UsersManage),
+        new("admin/roles", "نقش‌ها و مجوزها", "key", "دسترسی", Permissions.RolesManage),
+        new("admin/import", "ورود و خروج Excel", "report", "داده", Permissions.DataImport, Permissions.DataExport),
+        new("catalog", "فهرست مرجع اقلام", "list", "داده", Permissions.DataImport),
+        new("admin/data", "پشتیبان", "storage", "داده", Permissions.BackupDownload),
+        new("admin/settings", "آستانه‌های انقضا", "filter", "برنامه", Permissions.SettingsManage)
+    ];
+
+    public static bool IsSettingsPath(string path) => path == "settings" || Entries.Any(e => e.Path == path);
+
+    private IEnumerable<Setting> Available => Entries.Where(entry => entry.Permissions.Length == 0 || entry.Permissions.Any(Session.Can));
+    private Setting? Current => Entries.FirstOrDefault(e => e.Path == Path);
+    private string SelectedGroup => Current?.Group ?? Group ?? Groups[0].Name;
+    private Setting[] Results => Available.Where(e => e.Title.Contains(_query.Trim(), StringComparison.OrdinalIgnoreCase)
+        || e.Group.Contains(_query.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+
+    private RenderFragment SettingLink(Setting entry, bool showGroup = false) => __builder =>
+    {
+        <a class="warehouse-setting-link" href="@entry.Path" @onclick="() => _query = string.Empty">
+            <AppIcon Name="@entry.Icon" /><strong>@entry.Title</strong>
+            @if (showGroup) { <small>@entry.Group</small> }
+            <AppIcon Name="chevron" Size="16" />
+        </a>
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (_previousPath != Path) _query = "";
+        _previousPath = Path;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await JS.InvokeVoidAsync("pwShowModal", _dialog);
+    }
+
+    private Task SelectGroup(string group)
+    {
+        _query = "";
+        return OnGroup.InvokeAsync(group);
+    }
+
+    private void SearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(_query) && Results.FirstOrDefault() is { } first)
+        {
+            _query = "";
+            Navigation.NavigateTo(first.Path);
+        }
+    }
+}

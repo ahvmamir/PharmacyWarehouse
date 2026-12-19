@@ -29,6 +29,7 @@
     <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.rtl.min.css" />
     <link rel="stylesheet" href="css/app.css" />
     <link rel="stylesheet" href="css/features.css" />
+    <link rel="stylesheet" href="css/warehouse-theme.css" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="favicon.png" />
 </head>
@@ -130,12 +131,29 @@
             const url = URL.createObjectURL(file);
             try {
                 const reader = new ZXingBrowser.BrowserMultiFormatReader();
+                if (typeof createImageBitmap === "function") {
+                    let bitmap;
+                    try {
+                        bitmap = await createImageBitmap(file);
+                        const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+                        const canvas = document.createElement("canvas");
+                        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+                        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+                        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                        return reader.decodeFromCanvas(canvas).getText();
+                    } catch {
+                        // Some formats can only be decoded through the browser image element.
+                    } finally {
+                        bitmap?.close();
+                    }
+                }
                 const result = await reader.decodeFromImageUrl(url);
                 return result.getText();
             } finally {
                 URL.revokeObjectURL(url);
             }
         };
+        window.pwShowModal = (dialog) => { if (!dialog.open) dialog.showModal(); };
         window.pwScrollIntoView = (id) => document.getElementById(id)?.scrollIntoView({ block: "nearest" });
         // Blazor نمی‌تواند preventDefault را بر اساس کلید تصمیم بگیرد؛ پس اینجا: Enter در combobox فرم را نمی‌فرستد.
         document.addEventListener("keydown", (e) => {

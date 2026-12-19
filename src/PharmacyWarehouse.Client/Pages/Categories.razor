@@ -24,7 +24,7 @@
 {
     <div class="form-alert" role="alert">
         <AppIcon Name="warning" /> <span>@_error</span>
-        <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync">تازه‌سازی</button>
+        <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync"><AppIcon Name="refresh" /> تازه‌سازی</button>
     </div>
 }
 
@@ -44,7 +44,7 @@ else if (_items.Count == 0)
 }
 else
 {
-    <section class="table-card">
+    <section class="table-card table-scroll" tabindex="0" role="region" aria-label="فهرست دسته‌ها">
         <table class="data-table">
             <thead>
                 <tr><th>نام</th><th>تعداد قلم</th><th>وضعیت</th>@if (CanManage) { <th></th> }</tr>
@@ -112,8 +112,8 @@ else
             }
 
             <div class="modal-actions">
-                <button type="submit" class="btn btn-primary" disabled="@_busy">@(_busy ? "در حال ذخیره…" : "ذخیره")</button>
-                <button type="button" class="btn btn-quiet" @onclick="CloseDialog">انصراف</button>
+                <button type="submit" class="btn btn-primary" disabled="@_busy"><AppIcon Name="check" /> @(_busy ? "در حال ذخیره…" : "ذخیره")</button>
+                <button type="button" class="btn btn-quiet" @onclick="CloseDialog"><AppIcon Name="close" /> انصراف</button>
             </div>
         </EditForm>
     </ModalDialog>

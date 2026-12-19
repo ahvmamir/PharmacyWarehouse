@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Hosting;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Authorization;
@@ -6,6 +8,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.EventLog;
 using PharmacyWarehouse.Api.Data;
 using PharmacyWarehouse.Api.Operations;
 using PharmacyWarehouse.Domain.Auth;
@@ -34,7 +38,8 @@ public sealed class TestApp : IAsyncDisposable
         _dbPath = dbPath;
     }
 
-    public static async Task<TestApp> CreateAsync()
+    // configure: تنظیم یا سرویس جایگزین برای یک کلاس تست (مثلاً منبع ساختگی TTAC)؛ پایگاه داده همان پایگاه موقت است.
+    public static async Task<TestApp> CreateAsync(Action<IWebHostBuilder>? configure = null, bool useKestrel = false)
     {
         var dbPath = Path.Combine(Path.GetTempPath(), $"pharmacywarehouse-test-{Guid.NewGuid():N}.db");
 
@@ -42,7 +47,23 @@ public sealed class TestApp : IAsyncDisposable
         // Environment variables are read by WebApplication.CreateBuilder and override appsettings files.
         Environment.SetEnvironmentVariable(ConnectionStringVariable, $"Data Source={dbPath}");
 
-        var app = new TestApp(new WebApplicationFactory<Program>(), dbPath);
+        var factory = new WebApplicationFactory<Program>();
+        var testHost = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureLogging(logging =>
+            {
+                if (OperatingSystem.IsWindows())
+                    logging.AddFilter<EventLogLoggerProvider>(_ => false);
+            });
+            builder.ConfigureServices(services => services.AddDataProtection().UseEphemeralDataProtectionProvider());
+            configure?.Invoke(builder);
+        });
+        if (useKestrel)
+        {
+            testHost.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
+        }
+
+        var app = new TestApp(testHost, dbPath);
         try
         {
             await app.InitializeAsync();
@@ -54,6 +75,15 @@ public sealed class TestApp : IAsyncDisposable
         }
 
         return app;
+    }
+
+    public Uri BrowserAddress
+    {
+        get
+        {
+            using var client = _factory.CreateClient();
+            return new UriBuilder(client.BaseAddress!) { Host = "localhost" }.Uri;
+        }
     }
 
     private async Task InitializeAsync()
@@ -364,6 +394,9 @@ public abstract class ApiTestBase : IAsyncLifetime
     protected TestApp App { get; private set; } = null!;
 
     public virtual async Task InitializeAsync() => App = await TestApp.CreateAsync();
+
+    // برای کلاس تستی که تنظیم یا سرویس جایگزین لازم دارد (به‌جای InitializeAsync پیش‌فرض).
+    protected async Task InitializeWithAsync(Action<IWebHostBuilder> configure) => App = await TestApp.CreateAsync(configure);
 
     public async Task DisposeAsync() => await App.DisposeAsync();
 

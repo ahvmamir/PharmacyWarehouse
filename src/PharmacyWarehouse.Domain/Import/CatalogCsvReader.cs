@@ -38,34 +38,15 @@ public static class CatalogCsvReader
             if (Index(required) < 0) return new CatalogReadResult([], 0, 0, 0, required);
         }
 
-        var columns = new[]
-        {
-            "Irc", "GTIN", "GenericCode", "DrugGenericName", "BrandName", "PersianBrandName", "LicenseOwnerCompanyName",
-            "ProducerCompanyName", "ProducerCountryName", "PackageCount", "ConsumerPrice", "IsTemporaryIRC"
-        }.ToDictionary(c => c, Index);
-
-        var rows = new List<CatalogRow>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        int empty = 0, invalid = 0, duplicate = 0;
+        var collector = new CatalogRowCollector();
         for (var r = 1; r < records.Count; r++)
         {
             var record = records[r];
-            if (record.All(string.IsNullOrWhiteSpace)) { empty++; continue; }
-
-            string? Cell(string column) => columns[column] is var i && i >= 0 && i < record.Count ? Text(record[i]) : null;
-
-            if (NormalizeGtin(Cell("GTIN")) is not { } gtin) { invalid++; continue; }
-            if (!seen.Add(gtin)) duplicate++;
-
-            rows.Add(new CatalogRow(
-                Cell("Irc"), gtin, Cell("GenericCode"), Cell("DrugGenericName"), Cell("BrandName"), Cell("PersianBrandName"),
-                Cell("LicenseOwnerCompanyName"), Cell("ProducerCompanyName"), Cell("ProducerCountryName"),
-                int.TryParse(Cell("PackageCount"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var pack) && pack > 0 ? pack : null,
-                long.TryParse(Cell("ConsumerPrice"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var price) && price >= 0 ? price : null,
-                string.Equals(Cell("IsTemporaryIRC"), "TRUE", StringComparison.OrdinalIgnoreCase)));
+            if (record.All(string.IsNullOrWhiteSpace)) { collector.AddEmpty(); continue; }
+            collector.Add(column => Index(column) is var i && i >= 0 && i < record.Count ? record[i] : null);
         }
 
-        return new CatalogReadResult(rows, empty, invalid, duplicate, null);
+        return collector.Result();
     }
 
     // GTIN-8 تا GTIN-14 با صفر آغازین به ۱۴ رقم می‌رسد (قاعده‌ی GS1؛ رقم کنترل عوض نمی‌شود). ارقام فارسی پذیرفته می‌شوند.
@@ -77,7 +58,7 @@ public static class CatalogCsvReader
         return Gs1Scan.IsValidGtin(gtin) ? gtin : null;
     }
 
-    private static string? Text(string raw)
+    internal static string? Text(string? raw)
     {
         var cleaned = TextNormalizer.Clean(raw);
         return cleaned is { Length: > MaxText } ? cleaned[..MaxText] : cleaned;

@@ -6,7 +6,6 @@
 <PageTitle>@Title | داروبار</PageTitle>
 
 <RequirePermission Permission="@Permissions.DashboardView">
-<p><a href="dashboard" class="btn btn-sm btn-quiet">بازگشت به داشبورد</a></p>
 
 <div class="page-head">
     <div><h1>@Title</h1></div>
@@ -95,7 +94,7 @@ else if (_error is null)
         }
         else
         {
-            <section class="table-card">
+            <section class="table-card table-scroll" tabindex="0" role="region" aria-label="جزئیات گزارش داشبورد">
                 <table class="data-table">
                     <thead><tr><th>قلم</th><th>بچ</th><th>انقضا</th><th>موجودی</th><th>محل</th></tr></thead>
                     <tbody>
@@ -127,7 +126,7 @@ else if (_error is null)
         }
         else
         {
-            <section class="table-card">
+            <section class="table-card table-scroll" tabindex="0" role="region" aria-label="جزئیات گزارش داشبورد">
                 <table class="data-table">
                     <thead><tr><th>قلم</th><th>موجودی منقضی‌نشده</th><th>حداقل</th></tr></thead>
                     <tbody>
@@ -192,7 +191,7 @@ else if (_error is null)
         }
         else
         {
-            <section class="table-card">
+            <section class="table-card table-scroll" tabindex="0" role="region" aria-label="جزئیات گزارش داشبورد">
                 <table class="data-table">
                     <thead><tr><th>نوع</th><th>زمان</th><th>قلم</th><th>بچ</th><th>مقدار</th><th>کاربر</th><th>یادداشت</th></tr></thead>
                     <tbody>

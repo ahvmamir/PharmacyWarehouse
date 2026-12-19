@@ -68,7 +68,7 @@
     }
 
     <button type="submit" class="btn btn-primary" disabled="@_busy">
-        @(_busy ? "در حال ذخیره…" : ForcedMode ? "ذخیره و شروع کار" : "تغییر رمز")
+        <AppIcon Name="key" /> @(_busy ? "در حال ذخیره…" : ForcedMode ? "ذخیره و شروع کار" : "تغییر رمز")
     </button>
 </EditForm>
 </div>

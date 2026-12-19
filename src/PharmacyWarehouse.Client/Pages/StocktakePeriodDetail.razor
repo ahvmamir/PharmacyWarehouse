@@ -10,13 +10,12 @@
 <PageTitle>@(_detail?.Name ?? "دوره‌ی انبارگردانی") | داروبار</PageTitle>
 
 <RequirePermission Permission="@Permissions.StockAdjust">
-<p><a href="stocktake-periods" class="btn btn-sm btn-quiet">بازگشت به دوره‌ها</a></p>
 
 @if (_error is not null)
 {
     <div class="form-alert" role="alert">
         <AppIcon Name="warning" /> <span>@_error</span>
-        <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync">تازه‌سازی</button>
+        <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync"><AppIcon Name="refresh" /> تازه‌سازی</button>
     </div>
 }
 
@@ -50,7 +49,7 @@
                 {
                     <button type="button" class="btn btn-quiet" @onclick="() => _editing = true"><AppIcon Name="edit" Size="15" /> ویرایش دامنه</button>
                 }
-                <button type="button" class="btn btn-quiet" @onclick="() => _confirmClose = true">بستن دوره</button>
+                <button type="button" class="btn btn-quiet" @onclick="() => _confirmClose = true"><AppIcon Name="close" /> بستن دوره</button>
             </div>
         }
     </div>
@@ -73,9 +72,9 @@
     {
         <div class="bulk-bar" role="region" aria-label="رفع گروهی اختلاف">
             <strong>@JalaliDate.ToPersianDigits(_selected.Count.ToString()) اختلاف انتخاب شد</strong>
-            <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="() => ResolveAsync(false, null)">اصلاح موجودی</button>
-            <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="() => _dismissing = true">صرف‌نظر با یادداشت</button>
-            <button type="button" class="btn btn-quiet" @onclick="() => _selected.Clear()">لغو انتخاب</button>
+            <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="() => ResolveAsync(false, null)"><AppIcon Name="edit" /> اصلاح موجودی</button>
+            <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="() => _dismissing = true"><AppIcon Name="close" /> صرف‌نظر با یادداشت</button>
+            <button type="button" class="btn btn-quiet" @onclick="() => _selected.Clear()"><AppIcon Name="close" /> لغو انتخاب</button>
         </div>
     }
 
@@ -86,7 +85,7 @@
     }
     else
     {
-        <section class="table-card">
+        <section class="table-card table-scroll" tabindex="0" role="region" aria-label="اختلاف‌های شمارش">
             <table class="data-table">
                 <thead>
                     <tr>
@@ -184,8 +183,8 @@
                                 }
                                 else if (d.IsOpen)
                                 {
-                                    <button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="() => ResolveMisplacedAsync(m, false)">برگرداندم</button>
-                                    <button type="button" class="btn btn-sm btn-quiet" disabled="@_busy" @onclick="() => ResolveMisplacedAsync(m, true)">محل بچ همین‌جا</button>
+                                    <button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="() => ResolveMisplacedAsync(m, false)"><AppIcon Name="history" /> برگرداندم</button>
+                                    <button type="button" class="btn btn-sm btn-quiet" disabled="@_busy" @onclick="() => ResolveMisplacedAsync(m, true)"><AppIcon Name="location" /> محل بچ همین‌جا</button>
                                 }
                             </td>
                         </tr>
@@ -238,8 +237,8 @@
                 <textarea id="dismiss-note" class="form-control" rows="3" @bind="_dismissNote" placeholder="مثلاً «خطای شمارش؛ دوباره شمرده شد و درست بود»"></textarea>
             </div>
             <div class="modal-actions">
-                <button type="button" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_dismissNote))" @onclick="() => ResolveAsync(true, _dismissNote)">صرف‌نظر از @JalaliDate.ToPersianDigits(_selected.Count.ToString()) مورد</button>
-                <button type="button" class="btn btn-quiet" @onclick="() => _dismissing = false">انصراف</button>
+                <button type="button" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_dismissNote))" @onclick="() => ResolveAsync(true, _dismissNote)"><AppIcon Name="close" /> صرف‌نظر از @JalaliDate.ToPersianDigits(_selected.Count.ToString()) مورد</button>
+                <button type="button" class="btn btn-quiet" @onclick="() => _dismissing = false"><AppIcon Name="close" /> انصراف</button>
             </div>
         </ModalDialog>
     }
@@ -257,8 +256,8 @@
                 <div class="form-alert"><AppIcon Name="warning" /> <span>@JalaliDate.ToPersianDigits(summary.OpenMisplaced.ToString()) «جای نادرست» رفع‌نشده و @JalaliDate.ToPersianDigits(summary.Recount.ToString()) بچ نیازمند شمارش دوباره؛ دوره بسته نمی‌شود.</span></div>
             }
             <div class="modal-actions">
-                <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="CloseAsync">بستن دوره</button>
-                <button type="button" class="btn btn-quiet" @onclick="() => _confirmClose = false">انصراف</button>
+                <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="CloseAsync"><AppIcon Name="close" /> بستن دوره</button>
+                <button type="button" class="btn btn-quiet" @onclick="() => _confirmClose = false"><AppIcon Name="close" /> انصراف</button>
             </div>
         </ModalDialog>
     }
@@ -313,7 +312,8 @@ else if (_error is null)
         var active = _filter == filter;
         <button type="button" class="dash-card @(value > 0 ? alertClass : null) @(active ? "dash-card-active" : null)" aria-pressed="@(active ? "true" : "false")"
                 @onclick="() => { _filter = filter; _filterChosen = true; }">
-            <strong>@JalaliDate.ToPersianDigits(value.ToString())</strong>
+            <AppIcon Name="filter" />
+                    <strong>@JalaliDate.ToPersianDigits(value.ToString())</strong>
             <span>@title</span>
         </button>
     };

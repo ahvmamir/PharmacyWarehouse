@@ -26,13 +26,13 @@ else
         <div class="tab-bar" role="tablist">
             @if (CanWithdraw)
             {
-                <button type="button" role="tab" aria-selected="@(Active == "out" ? "true" : "false")" class="tab @(Active == "out" ? "active" : "")" @onclick='() => SelectTab("out")'>برداشت</button>
+                <button type="button" role="tab" aria-selected="@(Active == "out" ? "true" : "false")" class="tab @(Active == "out" ? "active" : "")" @onclick='() => SelectTab("out")'><AppIcon Name="download" /> برداشت</button>
             }
             @if (CanReceive)
             {
-                <button type="button" role="tab" aria-selected="@(Active == "in" ? "true" : "false")" class="tab @(Active == "in" ? "active" : "")" @onclick='() => SelectTab("in")'>ورود</button>
+                <button type="button" role="tab" aria-selected="@(Active == "in" ? "true" : "false")" class="tab @(Active == "in" ? "active" : "")" @onclick='() => SelectTab("in")'><AppIcon Name="upload" /> ورود</button>
             }
-            <button type="button" role="tab" aria-selected="@(Active == "mine" ? "true" : "false")" class="tab @(Active == "mine" ? "active" : "")" @onclick='() => SelectTab("mine")'>سابقه‌ی من</button>
+            <button type="button" role="tab" aria-selected="@(Active == "mine" ? "true" : "false")" class="tab @(Active == "mine" ? "active" : "")" @onclick='() => SelectTab("mine")'><AppIcon Name="history" /> سابقه‌ی من</button>
         </div>
     }
 
@@ -41,7 +41,10 @@ else
     @if (CanWithdraw)
     {
         <div style="@(Active == "out" ? null : "display:none")">
-            <div class="mt-2 mb-2"><button type="button" class="btn btn-quiet" @onclick="() => _rushOut = !_rushOut">@(_rushOut ? "برداشت با مشخصات کامل" : "برداشت فوری با توضیح یا عکس")</button></div>
+            <div class="tab-bar stock-mode-tabs" role="tablist" aria-label="روش برداشت">
+                <button type="button" role="tab" class="tab @(_rushOut ? "active" : "")" aria-selected="@(_rushOut ? "true" : "false")" @onclick="() => _rushOut = true">برداشت فوری</button>
+                <button type="button" role="tab" class="tab @(!_rushOut ? "active" : "")" aria-selected="@(!_rushOut ? "true" : "false")" @onclick="() => _rushOut = false">برداشت کامل</button>
+            </div>
             <div hidden="@(!_rushOut)"><QuickIntakeForm IsReceipt="false" /></div>
             <div hidden="@_rushOut"><WithdrawForm ShowHistoryLink="false" /></div>
         </div>
@@ -51,7 +54,10 @@ else
         <div style="@(Active == "in" ? null : "display:none")">
             @* برای همه، حتی انباردار، فقط ورود ساده که انباردار بعداً تأیید و تکمیل می‌کند؛ ورود کامل در زبانه‌ی «ورود جنس» اقلام است
                [تصمیم امیر ۲۰۲۶-۱۱-۱۷، بخش ۱۵.۳ spec]. *@
-            <div class="mt-2 mb-2"><button type="button" class="btn btn-quiet" @onclick="() => _rushIn = !_rushIn">@(_rushIn ? "ورود با مشخصات کامل" : "ورود فوری با توضیح یا عکس")</button></div>
+            <div class="tab-bar stock-mode-tabs" role="tablist" aria-label="روش ورود">
+                <button type="button" role="tab" class="tab @(_rushIn ? "active" : "")" aria-selected="@(_rushIn ? "true" : "false")" @onclick="() => _rushIn = true">ورود فوری</button>
+                <button type="button" role="tab" class="tab @(!_rushIn ? "active" : "")" aria-selected="@(!_rushIn ? "true" : "false")" @onclick="() => _rushIn = false">ورود کامل</button>
+            </div>
             <div hidden="@(!_rushIn)"><QuickIntakeForm IsReceipt="true" /></div>
             <div hidden="@_rushIn"><QuickReceiptForm DraftKey="quick-receipt" /></div>
         </div>
@@ -74,19 +80,18 @@ else
 @code {
     [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
 
-    private string? _selected;
     private bool _rushIn;
     private bool _rushOut;
 
     private bool CanWithdraw => Session.Can(Permissions.WithdrawalCreate);
     private bool CanReceive => Session.Can(Permissions.ReceiptSubmit);
 
-    // زبانه‌ی انتخاب‌شده، سپس query؛ زبانه‌ی غیرمجاز به اولین زبانه‌ی مجاز برمی‌گردد.
+    // ورود کامل پیش‌فرض است و پیوند مستقیم، زبانهٔ درخواست‌شده را باز می‌کند.
     private string Active
     {
         get
         {
-            var wanted = _selected ?? Tab switch { "in" => "in", "mine" => "mine", _ => "out" };
+            var wanted = Tab switch { "out" => "out", "mine" => "mine", _ => "in" };
             if (wanted == "in" && CanReceive) return "in";
             if (wanted == "mine" || (wanted == "out" && CanWithdraw)) return wanted;
             return CanWithdraw ? "out" : "in";
@@ -95,8 +100,7 @@ else
 
     private void SelectTab(string tab)
     {
-        _selected = tab;
-        var uri = Navigation.GetUriWithQueryParameter("tab", tab == "out" ? null : tab);
+        var uri = Navigation.GetUriWithQueryParameter("tab", tab == "in" ? null : tab);
         Navigation.NavigateTo(uri, replace: true);
     }
 }

@@ -60,7 +60,7 @@ else
                 @if (alert.Entries.Count > CollapsedEntries)
                 {
                     <button type="button" class="btn btn-sm btn-quiet" @onclick="() => Toggle(alert.Key)">
-                        @(expanded ? "کمتر" : $"نمایش همه ({JalaliDate.ToPersianDigits(alert.Entries.Count.ToString())})")
+                        <AppIcon Name="list" /> @(expanded ? "کمتر" : $"نمایش همه ({JalaliDate.ToPersianDigits(alert.Entries.Count.ToString())})")
                     </button>
                 }
             }

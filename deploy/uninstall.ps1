@@ -6,7 +6,10 @@
 #Requires -RunAsAdministrator
 [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
 param(
-    [string]$InstallDir = 'C:\PharmacyWarehouse\app'
+    [string]$InstallDir = 'C:\PharmacyWarehouse\app',
+    # Skip the PowerShell prompt; uninstall.bat already asked for YES.
+    # (powershell -File passes "-Confirm:$false" as a string, so a switch is used instead.)
+    [switch]$Force
 )
 
 Set-StrictMode -Version Latest
@@ -15,7 +18,7 @@ $ErrorActionPreference = 'Stop'
 $ServiceName = 'PharmacyWarehouse'
 $InstallDir = [IO.Path]::GetFullPath($InstallDir)
 
-if (-not $PSCmdlet.ShouldProcess("service $ServiceName and $InstallDir", 'Remove')) { return }
+if (-not $Force -and -not $PSCmdlet.ShouldProcess("service $ServiceName and $InstallDir", 'Remove')) { return }
 
 if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
     Stop-Service -Name $ServiceName -ErrorAction SilentlyContinue

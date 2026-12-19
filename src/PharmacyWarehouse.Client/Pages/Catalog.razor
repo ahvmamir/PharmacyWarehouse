@@ -2,9 +2,10 @@
 @attribute [Authorize]
 @inject CatalogClient CatalogApi
 @inject ToastService Toasts
+@implements IDisposable
 
-@* فهرست مرجع TTAC (بخش ۱۵.۴ spec): فقط فایلی که کاربر دستی دانلود می‌کند. نرم‌افزار به هیچ سامانه‌ای وصل نمی‌شود
-   و در راهنما عمداً پیوندی نیست [تصمیم ۲۰۲۶-۱۱-۱۷]. *@
+@* فهرست مرجع TTAC (بخش ۱۵.۴ spec): دریافت خودکار هفتگی از سامانه‌ی TTAC در سرور [تصمیم ۲۰۲۶-۱۱-۱۸]،
+   دکمه‌ی «دریافت الان»، و بارگذاری دستی فایل CSV به‌عنوان راه پشتیبان. تا دریافت در جریان است وضعیت هر ۵ ثانیه خوانده می‌شود. *@
 
 <PageTitle>فهرست مرجع اقلام | داروبار</PageTitle>
 
@@ -29,18 +30,49 @@
         else
         {
             <p>
-                <strong>@Num(_status.Count)</strong> ردیف · آخرین بارگذاری <bdi>@JalaliDate.Format(at)</bdi>
-                توسط <bdi>@(_status.LastImportedBy ?? "—")</bdi> · فایل <bdi>@_status.LastFileName</bdi>
+                <strong>@Num(_status.Count)</strong> ردیف · آخرین به‌روزرسانی <bdi>@JalaliDate.Format(at)</bdi>
+                توسط <bdi>@(_status.LastImportedBy ?? "زمان‌بند خودکار")</bdi> · منبع <bdi>@_status.LastFileName</bdi>
             </p>
             @if (_status.StaleAfterDays is { } days && DateTime.UtcNow - at > TimeSpan.FromDays(days))
             {
-                <div class="form-alert warning mb-0"><AppIcon Name="warning" /> <span>فهرست قدیمی‌تر از @Num(days) روز است؛ نسخه‌ی تازه را دانلود و بارگذاری کنید.</span></div>
+                <div class="form-alert warning mb-0"><AppIcon Name="warning" /> <span>فهرست قدیمی‌تر از @Num(days) روز است؛ «دریافت الان» را بزنید یا فایل تازه بارگذاری کنید.</span></div>
             }
         }
     </section>
 
     <section class="card-emu">
-        <h2>بارگذاری فایل تازه</h2>
+        <h2>دریافت از سامانه‌ی TTAC</h2>
+        @if (_status is { SyncEnabled: false })
+        {
+            <p class="form-hint mb-0">دریافت از سامانه در تنظیمات این سرور خاموش است؛ فقط بارگذاری فایل در دسترس است.</p>
+        }
+        else if (_status is not null)
+        {
+            <p class="form-hint">سرور هر هفته خودکار کل فهرست را از سامانه می‌گیرد (حدود یک ساعت، با مکث بین درخواست‌ها). فقط فهرست دریافت می‌شود و هیچ داده‌ای از داروخانه فرستاده نمی‌شود. اگر دریافت ناقص یا ناموفق باشد، فهرست قبلی دست نمی‌خورد.</p>
+            @if (_status.SyncRunning)
+            {
+                <div class="loading-line" role="status">در حال دریافت: <bdi>@ProgressText(_status.SyncProgress)</bdi></div>
+            }
+            else
+            {
+                <button type="button" class="btn btn-primary" disabled="@_syncStarting" @onclick="StartSyncAsync"><AppIcon Name="refresh" /> دریافت الان</button>
+            }
+            @if (_syncStartError is not null)
+            {
+                <div class="form-alert mt-3 mb-0" role="alert"><AppIcon Name="warning" /> <span>@_syncStartError</span></div>
+            }
+            @if (_status.LastSyncError is { } syncError)
+            {
+                <div class="form-alert mt-3 mb-0" role="alert">
+                    <AppIcon Name="warning" />
+                    <span>آخرین دریافت <bdi>@(_status.LastSyncErrorAtUtc is { } failedAt ? JalaliDate.Format(failedAt) : "")</bdi> ناموفق بود: @syncError</span>
+                </div>
+            }
+        }
+    </section>
+
+    <section class="card-emu">
+        <h2>بارگذاری فایل (راه پشتیبان)</h2>
         <p class="form-hint">فایل تازه کل فهرست قبلی را جایگزین می‌کند. اگر فایل خطا داشته باشد، فهرست قبلی دست‌نخورده می‌ماند.</p>
         <label for="catalog-file" class="form-hint">فایل CSV (حداکثر ۲۰ مگابایت)</label>
         <InputFile id="catalog-file" class="form-control" accept=".csv" OnChange="OnFileAsync" disabled="@_busy" />
@@ -66,17 +98,7 @@
         }
     </section>
 
-    <section class="card-emu">
-        <h2>راهنمای دانلود دستی</h2>
-        <ol>
-            <li>در مرورگر خودتان وارد سامانه‌ی TTAC شوید (نرم‌افزار داروبار به آن وصل نمی‌شود).</li>
-            <li>فهرست داروهای دارای مجوز را پیدا کنید و خروجی CSV بگیرید.</li>
-            <li>فایل را در رایانه ذخیره کنید و همین‌جا با «بارگذاری فایل تازه» انتخابش کنید.</li>
-            <li>فایل باید ستون‌های <bdi dir="ltr">Irc</bdi>، <bdi dir="ltr">GTIN</bdi> و <bdi dir="ltr">BrandName</bdi> را داشته باشد؛ ترتیب ستون‌ها مهم نیست.</li>
-            <li>هر چند ماه یک بار، یا وقتی داروی تازه در فهرست پیدا نشد، فایل را تازه کنید.</li>
-        </ol>
-        <p class="form-hint">این فایل فقط روی همین سرور می‌ماند و وارد مخزن کد یا پشتیبان بیرونی نمی‌شود.</p>
-    </section>
+        <p class="form-hint mt-3 mb-0">برای وقتی که سرور به سامانه دسترسی ندارد. فایل باید ستون‌های <bdi dir="ltr">Irc</bdi>، <bdi dir="ltr">GTIN</bdi> و <bdi dir="ltr">BrandName</bdi> را داشته باشد؛ ترتیب ستون‌ها مهم نیست.</p>
 </RequirePermission>
 
 @code {
@@ -86,14 +108,68 @@
     private CatalogImportResult? _result;
     private string? _error;
     private bool _busy;
+    private bool _syncStarting;
+    private string? _syncStartError;
+    private Timer? _poll;
+    private bool _disposed;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
     private async Task LoadAsync()
     {
         var result = await CatalogApi.StatusAsync();
-        if (result.IsSuccess) _status = result.Value;
+        if (result.IsSuccess) SetStatus(result.Value);
         else _error = result.ErrorMessage;
+    }
+
+    // تا دریافت در جریان است هر ۵ ثانیه وضعیت؛ با پایانش زمان‌سنج می‌ایستد.
+    private void SetStatus(CatalogStatus? status)
+    {
+        var wasRunning = _status?.SyncRunning == true;
+        _status = status;
+        if (status?.SyncRunning == true)
+        {
+            _poll ??= new Timer(_ => _ = InvokeAsync(PollAsync), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+        }
+        else
+        {
+            _poll?.Dispose();
+            _poll = null;
+            if (wasRunning && status is { LastSyncError: null }) Toasts.Show("فهرست مرجع از سامانه به‌روز شد.");
+        }
+    }
+
+    private async Task PollAsync()
+    {
+        if (_disposed) return;
+        var result = await CatalogApi.StatusAsync();
+        if (_disposed || !result.IsSuccess) return;
+        SetStatus(result.Value);
+        StateHasChanged();
+    }
+
+    private async Task StartSyncAsync()
+    {
+        _syncStartError = null;
+        _syncStarting = true;
+        try
+        {
+            var result = await CatalogApi.StartSyncAsync();
+            if (result.IsSuccess) SetStatus(result.Value);
+            else _syncStartError = result.ErrorMessage;
+        }
+        finally
+        {
+            _syncStarting = false;
+        }
+    }
+
+    private static string ProgressText(string? progress) => JalaliDate.ToPersianDigits(progress ?? "…");
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _poll?.Dispose();
     }
 
     private async Task OnFileAsync(InputFileChangeEventArgs e)

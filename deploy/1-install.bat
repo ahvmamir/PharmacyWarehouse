@@ -76,21 +76,29 @@ if errorlevel 1 goto fail
 if not exist "%CERT_DIR%\pharmacywarehouse-server.pfx" goto fail
 echo.
 echo Installing the PharmacyWarehouse service...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" -PfxPath "%CERT_DIR%\pharmacywarehouse-server.pfx" -IpAddress "%IP%" -AdminUser "%ADMIN%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" -PfxPath "%CERT_DIR%\pharmacywarehouse-server.pfx" -RootCerPath "%CERT_DIR%\pharmacywarehouse-root.cer" -IpAddress "%IP%" -AdminUser "%ADMIN%"
 if errorlevel 1 goto fail
 
 del /q "%CERT_DIR%\pharmacywarehouse-server.pfx"
+
+rem Folder that is safe to copy to staff PCs: public certificate only, never the .pfx.
+set "DEV_DIR=%CERT_DIR%\for-devices"
+if not exist "%DEV_DIR%" mkdir "%DEV_DIR%"
+copy /y "%CERT_DIR%\pharmacywarehouse-root.cer" "%DEV_DIR%\" >nul
+copy /y "%CERT_DIR%\pharmacywarehouse-root.crt" "%DEV_DIR%\" >nul
+copy /y "%~dp0install-ca.bat" "%DEV_DIR%\" >nul
 
 echo.
 echo ============================================
 echo Install finished.
 echo ============================================
-echo 1. On every device, install pharmacywarehouse-root.cer (Windows, iPhone)
-echo    or pharmacywarehouse-root.crt (Android) from the folder:
-echo    %CERT_DIR%
-echo 2. Move pharmacywarehouse-root.pfx to a USB stick and keep it safe.
+echo 1. Phones: open http://%IP%/ca on the phone, or scan the QR code in the program
+echo    (Settings, then Certificate on devices), and follow the steps on that page.
+echo 2. Staff Windows PCs: copy the folder %CERT_DIR%\for-devices
+echo    to the PC and run install-ca.bat from it.
+echo 3. Move pharmacywarehouse-root.pfx to a USB stick and keep it safe.
 echo    Do not keep it on this PC or install it on any device.
-echo 3. Open https://%IP%/ in a browser on the devices.
+echo 4. Open https://%IP%/ in a browser on the devices.
 echo.
 pause
 exit /b 0

@@ -28,115 +28,147 @@
 }
 else
 {
-    <div class="table-card">
-        <table class="data-table">
-            <thead><tr><th>نقش</th><th>کاربران</th><th>مجوزها</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var role in _roles)
-                {
-                    <tr @key="role.Id">
-                        <td style="font-weight:600;">@Roles.Label(role.Name)</td>
-                        <td>@JalaliDate.ToPersianDigits(role.UserCount.ToString())</td>
-                        <td>@(role.IsLocked ? "همه‌ی مجوزها" : $"{JalaliDate.ToPersianDigits(role.Permissions.Length.ToString())} از {JalaliDate.ToPersianDigits(Permissions.All.Count.ToString())}")</td>
-                        <td style="text-align:left;white-space:nowrap;">
-                            @if (!role.IsLocked)
-                            {
-                                <span class="row-actions">
-                                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => EditRole(role)"><AppIcon Name="edit" Size="15" /> ویرایش</button>
-                                    <button type="button" class="icon-button danger" title="حذف" aria-label="حذف @role.Name" @onclick="() => _deleting = role"><AppIcon Name="trash" Size="16" /></button>
-                                </span>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
+    <ul class="role-grid" aria-label="فهرست نقش‌ها">
+        @foreach (var role in _roles.OrderByDescending(r => r.IsLocked).ThenBy(r => Roles.Label(r.Name)))
+        {
+            <li class="role-card" @key="role.Id">
+                <div class="role-card-head">
+                    <span class="role-card-icon"><AppIcon Name="@(role.IsLocked ? "verified" : "users")" Size="21" /></span>
+                    <h2><bdi>@Roles.Label(role.Name)</bdi></h2>
+                </div>
+                <div class="role-card-meta">
+                    <span><AppIcon Name="user" Size="16" /> @Num(role.UserCount) کاربر</span>
+                    <span><AppIcon Name="key" Size="16" /> @(role.IsLocked ? "همهٔ مجوزها" : $"{Num(role.Permissions.Length)} از {Num(Permissions.All.Count)} مجوز")</span>
+                </div>
+                <div class="role-card-footer">
+                    @if (role.IsLocked)
+                    {
+                        <span class="form-hint"><AppIcon Name="info" Size="16" /> نقش ثابت سیستم</span>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-sm btn-quiet" @onclick="() => EditRole(role)">
+                            <AppIcon Name="edit" Size="16" /> ویرایش مجوزها
+                        </button>
+                        <button type="button" class="icon-button danger" title="حذف نقش"
+                                aria-label="@($"حذف نقش {Roles.Label(role.Name)}")" @onclick="() => _deleting = role">
+                            <AppIcon Name="trash" Size="16" />
+                        </button>
+                    }
+                </div>
+            </li>
+        }
+    </ul>
 }
 
 @if (_editing)
 {
-    <ModalDialog Title="@(_editId is null ? "نقش جدید" : "ویرایش نقش")" Wide="true" OnClose="() => _editing = false">
-        <EditForm Model="this" OnSubmit="SaveAsync">
-            <div class="form-field mb-3">
-                <label for="role-name">نام نقش <span class="required">*</span></label>
-                <input id="role-name" class="form-control" style="max-width:320px;" @bind="_name" />
-            </div>
-
-            <div class="form-field mb-3">
-                <label for="role-copy">شروع از مجوزهای یک نقش دیگر</label>
-                <select id="role-copy" class="form-control" style="max-width:320px;" @onchange="CopyFrom">
-                    <option value="">— بدون کپی —</option>
-                    @foreach (var other in _roles!.Where(r => r.Id != _editId))
-                    {
-                        <option value="@other.Id" selected="@(_copyFrom == other.Id)">@Roles.Label(other.Name)</option>
-                    }
-                </select>
-                <span class="cell-sub">مجوزهای انتخاب‌شده را جایگزین می‌کند؛ ذخیره نشده تا دکمه‌ی «ذخیره».</span>
-            </div>
-
-            @foreach (var group in Permissions.All.GroupBy(p => p.Group))
-            {
-                var keys = group.Select(p => p.Key).ToArray();
-                var chosen = keys.Count(_selected.Contains);
-                <div class="permission-group role-perm-group" @key="group.Key">
-                    <div class="role-perm-head">
-                        <h3>@group.Key <span class="muted">(@JalaliDate.ToPersianDigits(chosen.ToString()) از @JalaliDate.ToPersianDigits(keys.Length.ToString()))</span></h3>
-                        <span class="row-actions">
-                            <button type="button" class="btn btn-sm btn-ghost" disabled="@(chosen == keys.Length)" @onclick="() => SetGroup(keys, true)">انتخاب همه</button>
-                            <button type="button" class="btn btn-sm btn-ghost" disabled="@(chosen == 0)" @onclick="() => SetGroup(keys, false)">هیچ‌کدام</button>
-                        </span>
-                    </div>
-                    @foreach (var permission in group)
-                    {
-                        <div class="form-check role-perm-item" @key="permission.Key">
-                            <input id="@permission.Key" class="form-check-input" type="checkbox" checked="@_selected.Contains(permission.Key)"
-                                   @onchange="e => Toggle(permission.Key, e.Value is true)" />
-                            <label class="form-check-label" for="@permission.Key">
-                                @permission.Label
-                                @if (permission.Description.Length > 0)
-                                {
-                                    <span class="cell-sub">@permission.Description</span>
-                                }
-                            </label>
+    <ModalDialog Title="@(_editId is null ? "نقش جدید" : $"ویرایش نقش {Roles.Label(_originalName)}")" Wide="true" OnClose="CloseEditor">
+        <ChildContent>
+            <EditForm id="role-editor" Model="this" OnSubmit="SaveAsync">
+                <fieldset disabled="@_busy" class="role-editor-fields">
+                    <div class="role-editor-basics">
+                        <div class="form-field">
+                            <label for="role-name">نام نقش <span class="required">*</span></label>
+                            <input id="role-name" class="form-control" dir="auto" @bind="_name" />
                         </div>
-                    }
-                </div>
-            }
+                        <div class="form-field">
+                            <label for="role-copy">کپی مجوزها از نقش دیگر</label>
+                            <select id="role-copy" class="form-select" value="@_copyFrom" @onchange="CopyFrom"
+                                    aria-describedby="role-copy-hint">
+                                <option value="">انتخاب نقش</option>
+                                @foreach (var other in (_roles ?? []).Where(r => r.Id != _editId).OrderBy(r => Roles.Label(r.Name)))
+                                {
+                                    <option value="@other.Id">@Roles.Label(other.Name)</option>
+                                }
+                            </select>
+                            <span id="role-copy-hint" class="form-hint">مجوزهای فعلی فرم را جایگزین می‌کند.</span>
+                        </div>
+                    </div>
 
-            @{
-                var added = Permissions.All.Where(p => _selected.Contains(p.Key) && !_original.Contains(p.Key)).ToList();
-                var removed = Permissions.All.Where(p => !_selected.Contains(p.Key) && _original.Contains(p.Key)).ToList();
-            }
-            <div class="role-diff" aria-live="polite">
-                <strong>تغییرات ذخیره‌نشده</strong>
-                @if (added.Count == 0 && removed.Count == 0)
-                {
-                    <span class="muted">بدون تغییر.</span>
-                }
-                else
-                {
-                    @foreach (var p in added)
-                    {
-                        <div class="diff-added">+ @p.Label</div>
-                    }
-                    @foreach (var p in removed)
-                    {
-                        <div class="diff-removed">− @p.Label</div>
-                    }
-                }
-            </div>
+                    <div class="role-editor-groups">
+                        @foreach (var group in PermissionGroups)
+                        {
+                            var keys = group.Select(p => p.Key).ToArray();
+                            var chosen = keys.Count(_selected.Contains);
+                            <details class="role-permission-group" @key="group.Key" open="@(group == PermissionGroups[0])">
+                                <summary>
+                                    <span class="role-group-icon"><AppIcon Name="@GroupIcon(group.Key)" Size="18" /></span>
+                                    <strong>@group.Key</strong>
+                                    <span class="role-group-count">@Num(chosen) از @Num(keys.Length)</span>
+                                    <AppIcon Name="chevron" Size="16" Class="role-group-arrow" />
+                                </summary>
+                                <div class="role-group-body">
+                                    @if (keys.Length > 1)
+                                    {
+                                        <div class="role-group-actions">
+                                            <button type="button" class="btn btn-sm btn-ghost" disabled="@(chosen == keys.Length)"
+                                                    @onclick="() => SetGroup(keys, true)"><AppIcon Name="check" Size="15" /> انتخاب همه</button>
+                                            <button type="button" class="btn btn-sm btn-ghost" disabled="@(chosen == 0)"
+                                                    @onclick="() => SetGroup(keys, false)"><AppIcon Name="close" Size="15" /> لغو همه</button>
+                                        </div>
+                                    }
+                                    <div class="role-permissions">
+                                        @foreach (var permission in group)
+                                        {
+                                            <label class="role-permission" @key="permission.Key">
+                                                <input class="form-check-input" type="checkbox" checked="@_selected.Contains(permission.Key)"
+                                                       @onchange="e => Toggle(permission.Key, e.Value is true)" />
+                                                <span>
+                                                    <strong>@permission.Label</strong>
+                                                    @if (permission.Description.Length > 0)
+                                                    {
+                                                        <small>@permission.Description</small>
+                                                    }
+                                                </span>
+                                            </label>
+                                        }
+                                    </div>
+                                </div>
+                            </details>
+                        }
+                    </div>
 
+                    @{
+                        var added = Permissions.All.Where(p => _selected.Contains(p.Key) && !_original.Contains(p.Key)).ToList();
+                        var removed = Permissions.All.Where(p => !_selected.Contains(p.Key) && _original.Contains(p.Key)).ToList();
+                    }
+                    @if (added.Count + removed.Count > 0)
+                    {
+                        <details class="role-change-review">
+                            <summary>تغییرات مجوزها · @Num(added.Count) افزوده، @Num(removed.Count) برداشته</summary>
+                            <ul>
+                                @foreach (var p in added)
+                                {
+                                    <li><AppIcon Name="plus" Size="14" /> @p.Label</li>
+                                }
+                                @foreach (var p in removed)
+                                {
+                                    <li><AppIcon Name="minus" Size="14" /> @p.Label</li>
+                                }
+                            </ul>
+                        </details>
+                    }
+                </fieldset>
+            </EditForm>
+        </ChildContent>
+        <Footer>
             @if (_dialogError is not null)
             {
-                <div class="form-alert mt-3 mb-0" role="alert">@_dialogError</div>
+                <div class="form-alert mb-2" role="alert"><AppIcon Name="warning" /> @_dialogError</div>
             }
-
-            <div class="modal-actions">
-                <button type="submit" class="btn btn-primary" disabled="@_busy">@(_busy ? "در حال ذخیره…" : "ذخیره")</button>
-                <button type="button" class="btn btn-quiet" @onclick="() => _editing = false">انصراف</button>
+            <div class="role-editor-footer">
+                <span class="form-hint" role="status">@Num(_selected.Count) از @Num(Permissions.All.Count) مجوز انتخاب شده</span>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="submit" form="role-editor" class="btn btn-primary" disabled="@_busy">
+                        <AppIcon Name="check" /> @(_busy ? "در حال ذخیره…" : "ذخیرهٔ نقش")
+                    </button>
+                    <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="CloseEditor">
+                        <AppIcon Name="close" /> انصراف
+                    </button>
+                </div>
             </div>
-        </EditForm>
+        </Footer>
     </ModalDialog>
 }
 
@@ -151,6 +183,9 @@ else
 </RequirePermission>
 
 @code {
+    private static readonly IGrouping<string, PermissionInfo>[] PermissionGroups =
+        Permissions.All.GroupBy(p => p.Group).ToArray();
+
     private List<RoleItem>? _roles;
     private string? _error;
     private string? _dialogError;
@@ -158,6 +193,7 @@ else
     private bool _busy;
     private Guid? _editId;
     private string _name = "";
+    private string _originalName = "";
     private HashSet<string> _selected = [];
     private HashSet<string> _original = [];
     private Guid? _copyFrom;
@@ -193,12 +229,28 @@ else
     private void EditRole(RoleItem role)
     {
         _editId = role.Id;
-        _name = role.Name;
+        _name = _originalName = role.Name;
         _selected = role.Permissions.ToHashSet();
         _original = role.Permissions.ToHashSet();
         _copyFrom = null;
         _dialogError = null;
         _editing = true;
+    }
+
+    private static string Num(int value) => JalaliDate.ToPersianDigits(value.ToString());
+
+    private static string GroupIcon(string group) => group switch
+    {
+        "کار روزانه" => "check",
+        "انبار" => "box",
+        "بررسی و گزارش" => "report",
+        "داده" => "storage",
+        _ => "wrench"
+    };
+
+    private void CloseEditor()
+    {
+        if (!_busy) _editing = false;
     }
 
     private void SetGroup(string[] keys, bool on)

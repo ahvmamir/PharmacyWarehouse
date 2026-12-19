@@ -73,6 +73,34 @@ try {
 
     Step "Migrating database"
     Invoke-PharmacyWarehouse @('migrate')
+
+    # One-time upgrade of installs made before the phone certificate page existed (settings are kept by updates).
+    # Skipped silently when the section is already there; retried on the next update if the CA file is missing.
+    if (-not $settings.PSObject.Properties['CaDownload']) {
+        $rootCer = Join-Path $env:PUBLIC 'Desktop\Darubar-Certificates\pharmacywarehouse-root.cer'
+        if (Test-Path $rootCer) {
+            Step "Adding the certificate download page for phones (http://<server>/ca)"
+            $caCertPath = Join-Path $DataDir 'cert\root-ca.cer'
+            Copy-Item -Path $rootCer -Destination $caCertPath -Force
+            $httpPort = 80
+            if (Get-NetTCPConnection -State Listen -LocalPort $httpPort -ErrorAction SilentlyContinue) {
+                Write-Warning "Port $httpPort is in use; the page for phones stays off."
+                $httpPort = 0
+            }
+            $settings | Add-Member -NotePropertyName CaDownload -NotePropertyValue ([pscustomobject][ordered]@{
+                CertificatePath = $caCertPath; HttpPort = $httpPort; HttpsPort = $Port })
+            if ($httpPort -gt 0) {
+                $settings.Kestrel.Endpoints | Add-Member -NotePropertyName Http -NotePropertyValue ([pscustomobject]@{ Url = "http://*:$httpPort" }) -Force
+                $rule = Get-NetFirewallRule -DisplayName 'PharmacyWarehouse HTTPS' -ErrorAction SilentlyContinue
+                if ($rule) { $rule | Get-NetFirewallPortFilter | Set-NetFirewallPortFilter -LocalPort @($Port, $httpPort) }
+            }
+            # Overwriting the file keeps its restricted permissions (it holds the certificate password).
+            [IO.File]::WriteAllText($settingsPath, ($settings | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false))
+        }
+        else {
+            Write-Warning "CA file not found ($rootCer); the certificate page for phones was not set up."
+        }
+    }
 }
 catch {
     Write-Warning "Update failed: $($_.Exception.Message)"

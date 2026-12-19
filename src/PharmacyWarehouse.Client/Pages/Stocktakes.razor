@@ -59,7 +59,7 @@
             <button type="button" class="btn btn-primary" disabled="@(_busy || _locationId is null || _periodId is null)" @onclick="StartAsync">
                 <AppIcon Name="scan" Size="15" /> @(_busy ? "در حال شروع…" : "شروع انبارگردانی")
             </button>
-            <button type="button" class="btn btn-quiet" @onclick="() => _starting = false">انصراف</button>
+            <button type="button" class="btn btn-quiet" @onclick="() => _starting = false"><AppIcon Name="close" /> انصراف</button>
         </div>
     </ModalDialog>
 }
@@ -68,7 +68,7 @@
 {
     <div class="form-alert mt-3" role="alert">
         <AppIcon Name="warning" /> <span>@_error</span>
-        <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync">تازه‌سازی</button>
+        <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync"><AppIcon Name="refresh" /> تازه‌سازی</button>
     </div>
 }
 
@@ -88,7 +88,7 @@ else if (_items.Count == 0)
 }
 else
 {
-    <section class="table-card mt-3">
+    <section class="table-card mt-3 table-scroll" tabindex="0" role="region" aria-label="نوبت‌های انبارگردانی">
         <table class="data-table">
             <thead>
                 <tr><th>محل</th><th>شروع</th><th>شروع‌کننده</th><th>وضعیت</th><th>شمرده‌شده</th><th>اختلاف</th></tr>

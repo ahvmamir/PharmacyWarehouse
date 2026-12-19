@@ -7,31 +7,37 @@
     <h2>ثبت فوری</h2>
     <p class="form-hint">توضیح یا عکس بفرستید. موجودی بعد از ثبت انباردار تغییر می‌کند.</p>
     <fieldset class="qr-fields" disabled="@_busy">
-        <label for="intake-text">توضیح کوتاه</label>
-        <textarea id="intake-text" class="form-control" rows="2" maxlength="1000" placeholder="مثلاً دو جعبه از قفسه‌ی کناری برداشتم"
-                  @bind="_text" @bind:event="oninput"></textarea>
-        <div class="barcode-photo mt-2">
+        <div class="stock-intake-cards">
+            <label class="stock-intake-card">
+                <span>توضیح کوتاه</span>
+                <textarea class="form-control" maxlength="1000" placeholder="توضیحات را بنویسید" @bind="_text" @bind:event="oninput"></textarea>
+            </label>
+            <details class="stock-intake-card stock-media-picker">
+                <summary><AppIcon Name="camera" Size="36" /> ثبت تصویر</summary>
+                <div class="stock-media-options">
             <label class="btn btn-sm btn-quiet">
                 <input @ref="_camera" type="file" accept="image/*" capture="environment" class="visually-hidden"
                        @onchange="() => PickAsync(_camera)" />
-                عکس با دوربین
+                <AppIcon Name="scan" /> عکس با دوربین
             </label>
             <label class="btn btn-sm btn-quiet">
                 <input @ref="_gallery" type="file" accept="image/*" class="visually-hidden" @onchange="() => PickAsync(_gallery)" />
-                انتخاب عکس
+                <AppIcon Name="upload" /> انتخاب عکس
             </label>
-            @if (_photo is not null)
-            {
-                <button type="button" class="btn btn-sm btn-danger-quiet" @onclick="RemovePhoto">حذف عکس</button>
-            }
+                </div>
+            </details>
         </div>
+        @if (_photo is not null)
+        {
+            <button type="button" class="btn btn-sm btn-danger-quiet" @onclick="RemovePhoto"><AppIcon Name="trash" /> حذف عکس</button>
+        }
         @if (_photo is not null)
         {
             <img class="intake-preview" src="@($"data:image/jpeg;base64,{Convert.ToBase64String(_photo)}")" alt="پیش‌نمایش عکس پیوست" />
         }
         @if (_error is not null) { <div class="form-alert mt-2" role="alert">@_error</div> }
         <button type="button" class="btn btn-primary staff-submit mt-2"
-                disabled="@(_photo is null && string.IsNullOrWhiteSpace(_text))" @onclick="SendAsync">
+                disabled="@(_photo is null && string.IsNullOrWhiteSpace(_text))" @onclick="SendAsync"><AppIcon Name="upload" />
             @(IsReceipt ? "ارسال ورود فوری" : "ارسال برداشت فوری")
         </button>
     </fieldset>

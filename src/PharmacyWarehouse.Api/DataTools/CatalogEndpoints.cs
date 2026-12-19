@@ -7,7 +7,7 @@ using PharmacyWarehouse.Domain.Text;
 
 namespace PharmacyWarehouse.Api.DataTools;
 
-// فهرست مرجع TTAC (بخش ۱۵.۴ spec): فقط فایلی که امیر دستی دانلود می‌کند؛ هیچ اتصالی به سامانه‌ی بیرونی نیست.
+// فهرست مرجع TTAC (بخش ۱۵.۴ spec): بارگذاری فایل CSV یا دریافت از سامانه (CatalogSyncRunner).
 // فهرست هرگز قلم، بچ یا حرکت نمی‌سازد؛ جست‌وجو فقط فرم تعریف قلم را پر می‌کند.
 public static class CatalogEndpoints
 {
@@ -21,12 +21,9 @@ public static class CatalogEndpoints
         // CSRF با هدر سفارشی ما انجام می‌شود (CsrfHeaderMiddleware)؛ antiforgery فرم پیش‌فرض برای فایل لازم نیست.
         app.MapPost(ApiRoutes.CatalogImport, ImportAsync).RequireAuthorization(Permissions.DataImport).DisableAntiforgery();
         app.MapGet(ApiRoutes.CatalogStatus, StatusAsync).RequireAuthorization(Permissions.DataImport);
+        app.MapPost(ApiRoutes.CatalogSync, StartSyncAsync).RequireAuthorization(Permissions.DataImport);
         app.MapGet(ApiRoutes.Catalog + "/search", SearchAsync).RequireAuthorization(Permissions.ProductsManage);
     }
-
-    // کلید جست‌وجو: نام فارسی، نام انگلیسی و ژنریک.
-    internal static string SearchKeyOf(CatalogRow row) =>
-        TextNormalizer.SearchKey(string.Join(" ", new[] { row.PersianBrandName, row.BrandName, row.GenericName }.Where(s => s is not null))) ?? "";
 
     // جایگزینی کامل در یک تراکنش: شکست هر مرحله یعنی فهرست قبلی دست‌نخورده می‌ماند.
     private static async Task<IResult> ImportAsync(IFormFile? file, WarehouseDbContext db, AuditContext audit, ILoggerFactory loggers)
@@ -47,46 +44,30 @@ public static class CatalogEndpoints
         var fileName = TextNormalizer.Clean(Path.GetFileName(file.FileName)) ?? "—";
         if (fileName.Length > CatalogImport.MaxFileName) fileName = fileName[..CatalogImport.MaxFileName];
 
-        db.ChangeTracker.AutoDetectChangesEnabled = false;
-        await using var transaction = await db.Database.BeginTransactionAsync();
-        // CatalogItem عمداً IAudited نیست؛ ExecuteDelete فقط روی همین جدول مجاز است (CLAUDE.md).
-        await db.CatalogItems.ExecuteDeleteAsync();
-        db.CatalogItems.AddRange(read.Rows.Select(r => new CatalogItem
-        {
-            Id = Guid.NewGuid(),
-            Irc = r.Irc,
-            Gtin = r.Gtin,
-            GenericCode = r.GenericCode,
-            GenericName = r.GenericName,
-            BrandName = r.BrandName,
-            PersianBrandName = r.PersianBrandName,
-            LicenseOwner = r.LicenseOwner,
-            Producer = r.Producer,
-            ProducerCountry = r.ProducerCountry,
-            PackageCount = r.PackageCount,
-            ConsumerPrice = r.ConsumerPrice,
-            IsTemporaryIrc = r.IsTemporaryIrc,
-            SearchKey = SearchKeyOf(r)
-        }));
-        db.CatalogImports.Add(new CatalogImport
-        {
-            Id = Guid.NewGuid(), FileName = fileName, Inserted = read.Rows.Count, Empty = read.Empty, Invalid = read.Invalid,
-            DuplicateGtin = read.DuplicateGtin, AtUtc = DateTime.UtcNow, UserId = userId
-        });
-        db.ChangeTracker.DetectChanges();
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
+        await CatalogStore.ReplaceAsync(db, read, fileName, userId);
 
         loggers.CreateLogger("Catalog").LogInformation("Catalog replaced by user {UserId}: {Inserted} rows", userId, read.Rows.Count);
         return Results.Ok(new CatalogImportResult(read.Rows.Count, read.Empty, read.Invalid, read.DuplicateGtin));
     }
 
-    private static async Task<IResult> StatusAsync(WarehouseDbContext db)
+    // دریافت در پس‌زمینه اجرا می‌شود (حدود یک ساعت)؛ پاسخ ۲۰۲ همان وضعیت است و صفحه بعد از آن /status را می‌خواند.
+    private static async Task<IResult> StartSyncAsync(WarehouseDbContext db, CatalogSyncRunner runner, AuditContext audit)
+    {
+        if (!runner.Enabled) return ApiProblems.Conflict("دریافت از سامانه در تنظیمات سرور خاموش است (Catalog:Ttac:Enabled).");
+        if (!runner.TryStart(audit.UserId)) return ApiProblems.Conflict("دریافت از سامانه هم‌اکنون در جریان است.");
+        return Results.Accepted(ApiRoutes.CatalogStatus, await BuildStatusAsync(db, runner));
+    }
+
+    private static async Task<IResult> StatusAsync(WarehouseDbContext db, CatalogSyncRunner runner) =>
+        Results.Ok(await BuildStatusAsync(db, runner));
+
+    private static async Task<CatalogStatus> BuildStatusAsync(WarehouseDbContext db, CatalogSyncRunner runner)
     {
         var count = await db.CatalogItems.CountAsync();
         var last = await db.CatalogImports.AsNoTracking().OrderByDescending(i => i.AtUtc).FirstOrDefaultAsync();
-        var user = last is null ? null : await db.Users.AsNoTracking().Where(u => u.Id == last.UserId).Select(u => u.UserName).FirstOrDefaultAsync();
-        return Results.Ok(new CatalogStatus(count, last?.AtUtc, last?.FileName, user, StaleAfterDays));
+        var user = last?.UserId is null ? null : await db.Users.AsNoTracking().Where(u => u.Id == last.UserId).Select(u => u.UserName).FirstOrDefaultAsync();
+        return new CatalogStatus(count, last?.AtUtc, last?.FileName, user, StaleAfterDays,
+            runner.Enabled, runner.Running, runner.Progress, runner.LastErrorAtUtc, runner.LastError);
     }
 
     // رقم ۸ تا ۱۴ یا رشته‌ی GS1 ← تطبیق GTIN؛ بقیه ← همه‌ی کلمه‌ها در SearchKey (ستون کلید، نه مقایسه‌ی مستقیم متن فارسی).

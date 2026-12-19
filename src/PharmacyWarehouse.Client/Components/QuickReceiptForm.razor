@@ -16,14 +16,14 @@
                          OnPick="AddProduct" OnEnterNoMatch="OnBarcodeAsync" />
         <div class="qr-options">
             <BarcodePhoto OnScan="OnBarcodeAsync" />
-            <button type="button" class="btn btn-sm btn-quiet" @onclick="() => _showNew = !_showNew">تعریف قلم بدون بارکد</button>
+            <button type="button" class="btn btn-sm btn-quiet" @onclick="() => _showNew = !_showNew"><AppIcon Name="plus" /> تعریف قلم بدون بارکد</button>
         </div>
         @if (_showNew)
         {
             <div class="qr-new-name">
                 <input id="@(IdPrefix)-newname" class="form-control" autocomplete="off" aria-label="نام قلم تازه" placeholder="نام قلم تازه"
                        @bind="_newName" @bind:event="oninput" @onkeydown="OnNewNameKey" />
-                <button type="button" class="btn btn-quiet" disabled="@string.IsNullOrWhiteSpace(_newName)" @onclick="AddNewName">افزودن</button>
+                <button type="button" class="btn btn-quiet" disabled="@string.IsNullOrWhiteSpace(_newName)" @onclick="AddNewName"><AppIcon Name="plus" /> افزودن</button>
             </div>
         }
     </fieldset>
@@ -44,7 +44,6 @@
                                 <label>نام قلم تازه
                                     <input class="form-control" autocomplete="off" disabled="@_busy" @bind="row.NewName" @bind:event="oninput" />
                                 </label>
-                                @if (row.Barcode is not null) { <small class="cell-sub"><bdi>@row.Barcode</bdi></small> }
                             }
                             else
                             {
@@ -59,6 +58,10 @@
                                    disabled="@_busy" @bind="row.Quantity" @bind:event="oninput" />
                         </label>
                         <button type="button" class="icon-button danger qr-remove" title="حذف ردیف" aria-label="حذف ردیف" disabled="@_busy" @onclick="() => _rows.Remove(row)"><AppIcon Name="trash" Size="16" /></button>
+                        @if (row.ProductId is null && row.Barcode is { } barcode)
+                        {
+                            <small class="cell-sub qr-barcode">بارکد <bdi>@barcode</bdi></small>
+                        }
                         @foreach (var message in row.Errors)
                         {
                             <div class="field-error qr-errors" role="alert">@message</div>
@@ -73,7 +76,7 @@
                 <div class="form-alert mb-2" role="alert">@_error</div>
             }
             <div class="receive-actions-line">
-                <button type="button" class="btn btn-primary staff-submit" disabled="@(_busy || _rows.Count == 0 || _rows.Any(r => !r.IsComplete))" @onclick="SubmitAsync">
+                <button type="button" class="btn btn-primary staff-submit" disabled="@(_busy || _rows.Count == 0 || _rows.Any(r => !r.IsComplete))" @onclick="SubmitAsync"><AppIcon Name="check" />
                     @(_busy ? "در حال ثبت…" : $"ثبت ورود · {JalaliDate.ToPersianDigits(_rows.Sum(r => (long)(r.Quantity ?? 0)).ToString())} جعبه")
                 </button>
                 <fieldset class="qr-fields" disabled="@_busy">

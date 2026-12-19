@@ -37,6 +37,11 @@ param(
     # Optional PFX from the organization CA. Without it a self-signed certificate is created.
     [string]$PfxPath,
     [SecureString]$PfxPassword,
+    # Public certificate (.cer) of the CA that signed PfxPath. Phones download it from http://<server>/ca.
+    # Without PfxPath the self-signed certificate itself is offered.
+    [string]$RootCerPath,
+    # Plain HTTP port that serves ONLY the CA download page (everything else is redirected to HTTPS). 0 = off.
+    [int]$HttpPort = 80,
     # Firewall RemoteAddress: LocalSubnet, an address range like 10.1.2.0/24, or Any.
     [string]$AllowFrom = 'LocalSubnet',
     # Optional first admin; the password is asked interactively (min 8 chars).
@@ -123,6 +128,12 @@ $listener = Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction Sil
 if ($listener) {
     throw "Port $Port is already in use (process id $($listener[0].OwningProcess)). Choose another -Port or stop that program (IIS?)."
 }
+if ($HttpPort -gt 0 -and (Get-NetTCPConnection -State Listen -LocalPort $HttpPort -ErrorAction SilentlyContinue)) {
+    # Optional feature: do not stop the install for it.
+    Write-Warning "Port $HttpPort is in use. The certificate download page for phones is turned off; copy the .crt file to phones by hand."
+    $HttpPort = 0
+}
+if ($RootCerPath -and -not (Test-Path $RootCerPath)) { throw "RootCerPath not found: $RootCerPath" }
 
 # ---------- files ----------
 Step "Copying application to $InstallDir"
@@ -162,21 +173,35 @@ Export-Certificate -Cert $cert -FilePath $cerTarget | Out-Null
 # The app reads the PFX file; the store copy is not needed.
 Remove-Item -Path "Cert:\LocalMachine\My\$($cert.Thumbprint)" -DeleteKey
 
+# Certificate offered to phones at http://<server>/ca: the CA when one is given, else the self-signed one.
+$caCertPath = ''
+if ($RootCerPath) {
+    $caCertPath = Join-Path $certDir 'root-ca.cer'
+    Copy-Item -Path $RootCerPath -Destination $caCertPath -Force
+}
+elseif (-not $PfxPath) {
+    $caCertPath = $cerTarget
+}
+else {
+    Write-Warning "No -RootCerPath: the certificate download page for phones has nothing to offer."
+}
+
 # ---------- settings ----------
 Step "Writing appsettings.Production.json"
+$endpoints = [ordered]@{
+    Https = [ordered]@{
+        Url         = "https://*:$Port"
+        Certificate = [ordered]@{ Path = $pfxTarget; Password = $pfxSecret }
+    }
+}
+if ($HttpPort -gt 0) { $endpoints.Http = [ordered]@{ Url = "http://*:$HttpPort" } }
 $settings = [ordered]@{
     ConnectionStrings = [ordered]@{ Default = "Data Source=$(Join-Path $DataDir 'pharmacywarehouse.db')" }
     AllowedHosts      = (@($HostName) + @($IpAddress) + 'localhost' | Select-Object -Unique) -join ';'
     DataProtection    = [ordered]@{ KeysPath = $keysDir }
     Branding          = [ordered]@{ OrganizationName = $OrganizationName }
-    Kestrel           = [ordered]@{
-        Endpoints = [ordered]@{
-            Https = [ordered]@{
-                Url         = "https://*:$Port"
-                Certificate = [ordered]@{ Path = $pfxTarget; Password = $pfxSecret }
-            }
-        }
-    }
+    CaDownload        = [ordered]@{ CertificatePath = $caCertPath; HttpPort = $HttpPort; HttpsPort = $Port }
+    Kestrel           = [ordered]@{ Endpoints = $endpoints }
 }
 $settingsPath = Join-Path $InstallDir 'appsettings.Production.json'
 Write-Utf8 $settingsPath ($settings | ConvertTo-Json -Depth 6)
@@ -221,10 +246,12 @@ if ($AdminUser) {
 }
 
 # ---------- firewall ----------
-Step "Firewall: allow TCP $Port from $AllowFrom"
+$firewallPorts = @($Port)
+if ($HttpPort -gt 0) { $firewallPorts += $HttpPort }
+Step "Firewall: allow TCP $($firewallPorts -join ', ') from $AllowFrom"
 Get-NetFirewallRule -DisplayName $FirewallRule -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 New-NetFirewallRule -DisplayName $FirewallRule -Direction Inbound -Action Allow -Protocol TCP `
-    -LocalPort $Port -RemoteAddress $AllowFrom -Program $Exe -Profile Any | Out-Null
+    -LocalPort $firewallPorts -RemoteAddress $AllowFrom -Program $Exe -Profile Any | Out-Null
 # All profiles: a server outside a domain is usually on a "Public" network. The address filter
 # (-AllowFrom) is what limits access, so it should name the pharmacy subnet rather than Any.
 if ($AllowFrom -eq 'Any') {
@@ -270,6 +297,10 @@ $url = if ($Port -eq 443) { "https://$mainName/" } else { "https://${mainName}:$
 Write-Host ''
 if ($healthy) {
     Write-Host "PharmacyWarehouse is running: $url" -ForegroundColor Green
+    if ($HttpPort -gt 0 -and $caCertPath) {
+        $caUrl = if ($HttpPort -eq 80) { "http://$mainName/ca" } else { "http://${mainName}:$HttpPort/ca" }
+        Write-Host "Phones: open $caUrl to install the certificate (or scan the QR code in the app: Settings)." -ForegroundColor Green
+    }
 }
 else {
     Write-Warning "Service started but /api/health did not answer within 30 seconds. Check Event Viewer > Windows Logs > Application (source: PharmacyWarehouse)."

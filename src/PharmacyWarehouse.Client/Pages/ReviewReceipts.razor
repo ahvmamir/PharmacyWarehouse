@@ -42,7 +42,7 @@ else if (_items.Count == 0)
 else
 {
     @* هر ورود یک ردیف خلاصه؛ تکمیل و تأیید در کشوی کناری (بخش ۱۵.۳ spec). *@
-    <section class="table-card">
+    <section class="table-card table-scroll" tabindex="0" role="region" aria-label="ورودهای در انتظار بررسی">
         <table class="data-table">
             <thead><tr><th>ثبت‌کننده</th><th>زمان</th><th>اقلام</th><th></th></tr></thead>
             <tbody>
@@ -60,7 +60,7 @@ else
                                 <span class="status-badge status-pending">@JalaliDate.ToPersianDigits(provisional.ToString()) قلم موقت</span>
                             }
                         </td>
-                        <td class="text-start"><button type="button" class="btn btn-sm btn-primary" @onclick="() => _openId = row.Id">بررسی</button></td>
+                        <td class="text-start"><button type="button" class="btn btn-sm btn-primary" @onclick="() => _openId = row.Id"><AppIcon Name="search" /> بررسی</button></td>
                     </tr>
                 }
             </tbody>
@@ -134,7 +134,7 @@ else
                                 {
                                     <div class="d-flex align-items-center gap-2">
                                         <span>ادغام در: <strong>@edit.MergeName</strong></span>
-                                        <button type="button" class="btn btn-quiet" @onclick="() => ClearMerge(edit)">لغو ادغام</button>
+                                        <button type="button" class="btn btn-quiet" @onclick="() => ClearMerge(edit)"><AppIcon Name="close" /> لغو ادغام</button>
                                     </div>
                                 }
                             </div>
@@ -153,9 +153,9 @@ else
                 }
 
                 <div class="mt-2 d-flex gap-2 flex-wrap">
-                    <button type="button" class="btn btn-primary" disabled="@(_busy || !dirty)" @onclick="() => SaveAsync(receipt)">ذخیره‌ی تغییرات</button>
-                    <button type="button" class="btn btn-primary" disabled="@(_busy || dirty)" title="@(dirty ? "ابتدا تغییرات را ذخیره کنید" : "")" @onclick="() => ApproveAsync(receipt)">تأیید</button>
-                    <button type="button" class="btn btn-quiet" disabled="@(_busy || dirty)" @onclick="() => StartReject(receipt)">رد…</button>
+                    <button type="button" class="btn btn-primary" disabled="@(_busy || !dirty)" @onclick="() => SaveAsync(receipt)"><AppIcon Name="check" /> ذخیره‌ی تغییرات</button>
+                    <button type="button" class="btn btn-primary" disabled="@(_busy || dirty)" title="@(dirty ? "ابتدا تغییرات را ذخیره کنید" : "")" @onclick="() => ApproveAsync(receipt)"><AppIcon Name="check" /> تأیید</button>
+                    <button type="button" class="btn btn-quiet" disabled="@(_busy || dirty)" @onclick="() => StartReject(receipt)"><AppIcon Name="close" /> رد…</button>
                 </div>
     </ModalDialog>
 }
@@ -173,8 +173,8 @@ else
             <div class="form-alert mt-2" role="alert">@_rejectError</div>
         }
         <div class="mt-3 d-flex gap-2">
-            <button type="button" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_rejectNote))" @onclick="RejectAsync">رد و کم کردن موجودی</button>
-            <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="CancelReject">انصراف</button>
+            <button type="button" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_rejectNote))" @onclick="RejectAsync"><AppIcon Name="close" /> رد و کم کردن موجودی</button>
+            <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="CancelReject"><AppIcon Name="close" /> انصراف</button>
         </div>
     </ModalDialog>
 }

@@ -1,13 +1,202 @@
 /* Styles of feature pages (slice 6.5+). The app shell, sidebar and theme live in app.css. */
 
-/* Package A: role editor (AdminRoles.razor) */
-.role-perm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
-.role-perm-head h3 { margin: 0; }
-.role-perm-item { padding: 4px 0; }
-.role-perm-item .cell-sub { display: block; font-size: .8rem; line-height: 1.6; }
-.role-diff { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: .88rem; display: grid; gap: 2px; }
-.role-diff .diff-added { color: var(--st-active-fg); }
-.role-diff .diff-removed { color: var(--danger); }
+/* Role list and permission editor. */
+.role-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: 1rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.role-card {
+    display: grid;
+    gap: .8rem;
+    align-content: start;
+    padding: 1rem;
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+.role-card-head, .role-card-meta, .role-card-footer {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+}
+
+.role-card-head h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    overflow-wrap: anywhere;
+}
+
+.role-card-icon, .role-group-icon {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: var(--radius-small);
+    background: var(--accent-tint);
+    color: var(--accent-strong);
+}
+
+.role-card-meta {
+    flex-wrap: wrap;
+    color: var(--muted);
+    font-size: .85rem;
+}
+
+.role-card-meta > span {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+}
+
+.role-card-footer {
+    justify-content: space-between;
+    min-height: 2.75rem;
+    padding-top: .65rem;
+    border-top: 1px solid var(--line);
+}
+
+.role-editor-fields {
+    display: grid;
+    min-inline-size: 0;
+    gap: 1rem;
+}
+
+.role-editor-basics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: .85rem;
+    padding: .85rem;
+    background: var(--surface-sunk);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+.role-editor-groups {
+    display: grid;
+    gap: .6rem;
+}
+
+.role-permission-group {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+.role-permission-group > summary {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    padding: .65rem .8rem;
+    border-radius: inherit;
+    cursor: pointer;
+    list-style: none;
+}
+
+.role-permission-group > summary::-webkit-details-marker {
+    display: none;
+}
+
+.role-permission-group > summary:hover,
+.role-permission-group[open] > summary {
+    background: var(--surface-sunk);
+}
+
+.role-permission-group > summary:focus-visible,
+.role-change-review > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.role-group-count {
+    margin-inline-start: auto;
+    padding: .15rem .55rem;
+    color: var(--muted);
+    background: var(--surface-sunk);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: .8rem;
+    white-space: nowrap;
+}
+
+.role-permission-group[open] .role-group-arrow {
+    transform: rotate(-90deg);
+}
+
+.role-group-body {
+    padding: .15rem .8rem .65rem;
+}
+
+.role-group-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .3rem;
+    padding-block: .35rem;
+}
+
+.role-permission {
+    display: flex;
+    align-items: flex-start;
+    gap: .65rem;
+    padding: .7rem .4rem;
+    cursor: pointer;
+}
+
+.role-permission + .role-permission {
+    border-top: 1px solid var(--line);
+}
+
+.role-permission .form-check-input {
+    flex: none;
+    inline-size: 1.05rem;
+    block-size: 1.05rem;
+    margin: .2rem 0 0;
+}
+
+.role-permission strong {
+    font-size: .9rem;
+}
+
+.role-permission small {
+    display: block;
+    margin-top: .15rem;
+    color: var(--muted);
+    line-height: 1.65;
+}
+
+.role-change-review {
+    padding: .65rem .85rem;
+    color: var(--muted);
+    background: var(--surface-sunk);
+    border-radius: var(--radius-small);
+    font-size: .85rem;
+}
+
+.role-change-review summary {
+    cursor: pointer;
+}
+
+.role-change-review ul {
+    list-style: none;
+    padding: .45rem .9rem 0 0;
+    margin: 0;
+}
+
+.role-editor-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .6rem;
+}
 
 /* Package B: quick receipt form (QuickReceiptForm.razor) and keeper review (ReviewReceipts.razor) */
 .qr-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -41,3 +230,34 @@
 
 .intake-preview { display: block; max-width: min(100%, 16rem); max-height: 12rem; object-fit: contain; margin-block: 8px; border-radius: var(--radius-small); }
 .intake-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; }
+
+/* Inline expiry controls, including narrow form fields and Excel cells. */
+.expiry-date-parts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: .375rem;
+    width: min(100%, 17rem);
+}
+
+.expiry-date-parts .form-select {
+    min-width: 0;
+    min-height: 2.25rem;
+    padding: .3rem 1.05rem .3rem .35rem;
+    background-color: var(--surface-sunk);
+    background-position: right .3rem center;
+    background-size: .625rem;
+    font-size: .85rem;
+    text-align: center;
+}
+
+.expiry-date-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .3rem;
+    margin-block-start: .25rem;
+}
+
+.expiry-date-tools .form-select {
+    width: auto;
+}

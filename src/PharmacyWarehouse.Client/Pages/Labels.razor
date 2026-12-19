@@ -19,15 +19,15 @@
     </div>
 
     <div class="tabs">
-        <button type="button" class="tab @(_showProducts ? "" : "active")" @onclick="() => _showProducts = false">محل‌ها</button>
-        <button type="button" class="tab @(_showProducts ? "active" : "")" @onclick="() => _showProducts = true">اقلام</button>
+        <button type="button" class="tab @(_showProducts ? "" : "active")" @onclick="() => _showProducts = false"><AppIcon Name="location" /> محل‌ها</button>
+        <button type="button" class="tab @(_showProducts ? "active" : "")" @onclick="() => _showProducts = true"><AppIcon Name="list" /> اقلام</button>
     </div>
 
     @if (_error is not null)
     {
         <div class="form-alert" role="alert">
             <AppIcon Name="warning" /> <span>@_error</span>
-            <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync">تازه‌سازی</button>
+            <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync"><AppIcon Name="refresh" /> تازه‌سازی</button>
         </div>
     }
 
@@ -46,7 +46,7 @@
         }
         else
         {
-            <section class="table-card">
+            <section class="table-card table-scroll" tabindex="0" role="region" aria-label="برچسب محل‌ها">
                 <table class="data-table">
                     <thead>
                         <tr>
@@ -88,7 +88,7 @@
                     <AppIcon Name="barcode" Size="15" /> @(_busy ? "در حال ساخت…" : $"ساخت کد داخلی برای {Num(NeedingCode.Count)} قلم انتخاب‌شده")
                 </button>
             </div>
-            <section class="table-card">
+            <section class="table-card table-scroll" tabindex="0" role="region" aria-label="برچسب اقلام">
                 <table class="data-table">
                     <thead>
                         <tr>

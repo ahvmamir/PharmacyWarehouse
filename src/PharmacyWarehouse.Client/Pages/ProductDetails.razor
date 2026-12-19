@@ -10,13 +10,12 @@
 <PageTitle>@(_detail?.Summary.Name ?? "قلم") | داروبار</PageTitle>
 
 <RequirePermission Permission="@Permissions.StockView">
-<p><a href="" class="btn btn-sm btn-quiet">بازگشت به اقلام</a></p>
 
 @if (_error is not null)
 {
     <div class="form-alert" role="alert">
         <AppIcon Name="warning" /> <span>@_error</span>
-        <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync">تازه‌سازی</button>
+        <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync"><AppIcon Name="refresh" /> تازه‌سازی</button>
     </div>
 }
 
@@ -44,13 +43,13 @@ else
         <div class="device-actions">
             @if (Session.Can(Permissions.StockReceive))
             {
-                <a class="btn btn-primary" href="products?tab=receive&productId=@summary.Id"><AppIcon Name="plus" Size="15" /> ورود جنس</a>
+                <a class="icon-button product-action product-add-action" href="products?tab=receive&productId=@summary.Id" title="ورود جنس" aria-label="ورود جنس"><AppIcon Name="plus" /></a>
             }
             @if (CanManage)
             {
-                <button type="button" class="btn btn-quiet" @onclick="() => _editing = true"><AppIcon Name="edit" Size="15" /> ویرایش</button>
-                <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="ToggleActiveAsync">@(summary.IsActive ? "غیرفعال کن" : "فعال کن")</button>
-                <button type="button" class="btn btn-danger-quiet" @onclick="() => _showDelete = true"><AppIcon Name="trash" Size="15" /> حذف</button>
+                <button type="button" class="icon-button product-action product-search-action" title="ویرایش" aria-label="ویرایش" @onclick="() => _editing = true"><AppIcon Name="edit" /></button>
+                <button type="button" class="icon-button product-action product-status-action" disabled="@_busy" @onclick="ToggleActiveAsync" title="@(summary.IsActive ? "غیرفعال کن" : "فعال کن")" aria-label="@(summary.IsActive ? "غیرفعال کن" : "فعال کن")"><AppIcon Name="@(summary.IsActive ? "close" : "check")" /></button>
+                <button type="button" class="icon-button product-action product-delete-action" title="حذف" aria-label="حذف" @onclick="() => _showDelete = true"><AppIcon Name="trash" /></button>
             }
         </div>
     </div>
@@ -59,23 +58,23 @@ else
     <div class="dash-cards product-tiles">
         <div class="dash-card @(summary.OnHand == 0 ? "alert-warning-soft" : null)">
             <strong>@JalaliDate.ToPersianDigits(summary.OnHand.ToString())</strong>
-            <span>موجودی (جعبه)</span>
+            <span><AppIcon Name="box" /> موجودی (جعبه)</span>
         </div>
         <div class="dash-card @(summary.UsableOnHand < summary.OnHand ? "alert-danger-soft" : null)">
             <strong>@JalaliDate.ToPersianDigits(summary.UsableOnHand.ToString())</strong>
-            <span>منقضی‌نشده</span>
+            <span><AppIcon Name="check" /> منقضی‌نشده</span>
         </div>
         <div class="dash-card">
             <strong>@JalaliDate.ToPersianDigits(_detail.Batches.Count(b => b.OnHand > 0).ToString())</strong>
-            <span>بچ دارای موجودی</span>
+            <span><AppIcon Name="list" /> بچ دارای موجودی</span>
         </div>
         <div class="dash-card">
             <strong class="tile-text">@(summary.NearestExpiryText ?? "—")</strong>
-            <span>نزدیک‌ترین انقضا</span>
+            <span><AppIcon Name="calendar" /> نزدیک‌ترین انقضا</span>
         </div>
         <div class="dash-card @(summary.MinStock is { } m && summary.UsableOnHand < m ? "alert-warning-soft" : null)">
             <strong>@(summary.MinStock is { } min ? JalaliDate.ToPersianDigits(min.ToString()) : "—")</strong>
-            <span>حداقل موجودی</span>
+            <span><AppIcon Name="warning" /> حداقل موجودی</span>
         </div>
     </div>
 
@@ -93,7 +92,7 @@ else
         @foreach (var (key, label) in Tabs)
         {
             <button type="button" role="tab" class="tab @(ActiveTab == key ? "active" : "")" aria-selected="@(ActiveTab == key ? "true" : "false")" @onclick="() => SelectTab(key)">
-                @label
+                <AppIcon Name="list" /> @label
                 @if (key == "batches")
                 {
                     <span class="tab-count">@JalaliDate.ToPersianDigits(_detail.Batches.Count.ToString())</span>
@@ -115,7 +114,7 @@ else
             }
             else
             {
-                <div class="table-card">
+                <div class="table-card table-scroll" tabindex="0" role="region" aria-label="جدول جزئیات قلم">
                     <table class="data-table">
                         <thead>
                             <tr>
@@ -143,8 +142,8 @@ else
                                     @if (CanAdjust)
                                     {
                                         <td>
-                                            <button type="button" class="btn btn-sm btn-quiet" @onclick="() => OpenAdjust(batch)">اصلاح</button>
-                                            <button type="button" class="btn btn-sm btn-danger-quiet" disabled="@(batch.OnHand == 0)" @onclick="() => OpenDispose(batch)">اسقاط</button>
+                                            <button type="button" class="btn btn-sm btn-quiet" @onclick="() => OpenAdjust(batch)"><AppIcon Name="edit" /> اصلاح</button>
+                                            <button type="button" class="btn btn-sm btn-danger-quiet" disabled="@(batch.OnHand == 0)" @onclick="() => OpenDispose(batch)"><AppIcon Name="trash" /> اسقاط</button>
                                         </td>
                                     }
                                 </tr>
@@ -230,7 +229,7 @@ else
                 }
                 else
                 {
-                <div class="table-card">
+                <div class="table-card table-scroll" tabindex="0" role="region" aria-label="جدول جزئیات قلم">
                     <table class="data-table">
                         <thead>
                             <tr><th>زمان</th><th>نوع</th><th>بچ</th><th>تعداد</th><th>موجودی قلم بعد از حرکت</th><th>موجودی بچ بعد از حرکت</th><th>کاربر</th><th>یادداشت</th></tr>
@@ -312,8 +311,8 @@ else
                     <div class="form-alert mt-3 mb-0" role="alert">@_batchError</div>
                 }
                 <div class="modal-actions">
-                    <button type="submit" class="btn btn-primary" disabled="@_batchBusy">@(_batchBusy ? "در حال ثبت…" : "ثبت اصلاح")</button>
-                    <button type="button" class="btn btn-quiet" @onclick="CloseBatchDialog">انصراف</button>
+                    <button type="submit" class="btn btn-primary" disabled="@_batchBusy"><AppIcon Name="check" /> @(_batchBusy ? "در حال ثبت…" : "ثبت اصلاح")</button>
+                    <button type="button" class="btn btn-quiet" @onclick="CloseBatchDialog"><AppIcon Name="close" /> انصراف</button>
                 </div>
             </EditForm>
         </ModalDialog>
@@ -346,8 +345,8 @@ else
                     <div class="form-alert mt-3 mb-0" role="alert">@_batchError</div>
                 }
                 <div class="modal-actions">
-                    <button type="submit" class="btn btn-danger-quiet" disabled="@_batchBusy">@(_batchBusy ? "در حال ثبت…" : "ثبت اسقاط")</button>
-                    <button type="button" class="btn btn-quiet" @onclick="CloseBatchDialog">انصراف</button>
+                    <button type="submit" class="btn btn-danger-quiet" disabled="@_batchBusy"><AppIcon Name="trash" /> @(_batchBusy ? "در حال ثبت…" : "ثبت اسقاط")</button>
+                    <button type="button" class="btn btn-quiet" @onclick="CloseBatchDialog"><AppIcon Name="close" /> انصراف</button>
                 </div>
             </EditForm>
         </ModalDialog>
@@ -504,7 +503,7 @@ else
     {
         Toasts.Show($"حذف شد: {_detail?.Summary.Name}");
         _showDelete = false;
-        Navigation.NavigateTo("");
+        Navigation.NavigateTo("products");
     }
 
     private static string Signed(int quantity) =>

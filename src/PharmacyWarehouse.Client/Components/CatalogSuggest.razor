@@ -24,7 +24,7 @@
                         }
                         else
                         {
-                            <button type="button" class="btn btn-sm btn-quiet" @onclick="() => UseAsync(item)">استفاده</button>
+                            <button type="button" class="btn btn-sm btn-quiet" @onclick="() => UseAsync(item)"><AppIcon Name="check" /> استفاده</button>
                         }
                     </li>
                 }
@@ -52,6 +52,13 @@
         _lastBarcode = barcode;
         _lastName = name;
         var seq = ++_seq;
+        // نام با هر کلید عوض می‌شود (oninput)؛ ۳۰۰ میلی‌ثانیه صبر تا برای هر حرف درخواست جدا نرود.
+        if (barcode is null)
+        {
+            await Task.Delay(300);
+            if (seq != _seq) return;
+        }
+
         var found = new List<CatalogSuggestion>();
         if (barcode is not null && await CatalogApi.SearchAsync(barcode) is { IsSuccess: true } byCode) found = byCode.Value!;
         if (barcode is null && name is not null && await CatalogApi.SearchAsync(name) is { IsSuccess: true } byName) found = byName.Value!.Take(5).ToList();

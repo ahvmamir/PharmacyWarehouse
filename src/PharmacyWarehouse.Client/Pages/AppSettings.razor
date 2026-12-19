@@ -31,7 +31,7 @@
             <label for="far-months">آستانه‌ی دوم (ماه)</label>
             <input id="far-months" type="number" min="1" max="60" class="form-control import-narrow" dir="ltr" @bind="_far" />
         </div>
-        <button type="button" class="btn btn-primary mt-2" disabled="@_busy" @onclick="SaveAsync">ذخیره</button>
+        <button type="button" class="btn btn-primary mt-2" disabled="@_busy" @onclick="SaveAsync"><AppIcon Name="check" /> ذخیره</button>
     </section>
 }
 else if (_error is null)
@@ -44,7 +44,7 @@ else if (_error is null)
     {
         <label for="intake-days">روزهای نگهداری توضیح و عکس بعد از تأیید یا رد</label>
         <input id="intake-days" type="number" min="1" max="365" class="form-control import-narrow" dir="ltr" @bind="_days" />
-        <button type="button" class="btn btn-primary mt-2" disabled="@(_retentionBusy || _days is < 1 or > 365)" @onclick="SaveRetentionAsync">ذخیره‌ی مهلت</button>
+        <button type="button" class="btn btn-primary mt-2" disabled="@(_retentionBusy || _days is < 1 or > 365)" @onclick="SaveRetentionAsync"><AppIcon Name="check" /> ذخیره‌ی مهلت</button>
     }
     @if (_retentionError is not null) { <p class="field-error" role="alert">@_retentionError</p> }
 </section>

@@ -1,122 +1,90 @@
 @implements IDisposable
 @inject ApiAuthenticationStateProvider Session
-@inject AppInfoState AppInfo
-@inject IJSRuntime JS
 @inject InboxClient Inbox
 @inject NavigationManager Navigation
 
-@* نوار کناری شناور (سمت راست). حالت جمع‌شده (فقط آیکون) و گروه‌های بازشده در localStorage می‌مانند.
-   در موبایل کشوی کنار صفحه است و با TopBar باز و بسته می‌شود. *@
-@if (_drawerOpen)
+@if (DrawerOpen)
 {
-    <div class="sidebar-backdrop" @onclick="CloseDrawer"></div>
+    <div class="sidebar-backdrop" @onclick="OnClose" aria-hidden="true"></div>
 }
-
-<aside class="sidebar @(_collapsed ? "collapsed" : "") @(_drawerOpen ? "drawer-open" : "")" aria-label="منوی اصلی">
-    <a class="sidebar-brand" href="" title="@AppInfoResponse.ProductName" @onclick="CloseDrawer">
-        <BrandMark />
-        <div class="nav-text">
-            <strong>@AppInfoResponse.ProductName</strong>
-            @if (_organization is not null)
-            {
-                <small>@_organization</small>
-            }
-        </div>
-    </a>
-
-    <nav class="sidebar-nav">
+<aside id="main-sidebar" class="sidebar @(Collapsed && !DrawerOpen ? "collapsed" : "") @(DrawerOpen ? "drawer-open" : "")"
+       aria-label="منوی اصلی" @onkeydown="OnDrawerKeyDown">
+    <button @ref="_drawerClose" type="button" class="icon-button sidebar-drawer-close"
+            title="بستن منو" aria-label="بستن منو" @onclick="OnClose">
+        <AppIcon Name="close" />
+    </button>
+    <nav class="sidebar-nav" aria-label="منوی اصلی">
         @if (Session.CurrentUser is { MustChangePassword: false })
         {
-            @* ترتیب بر اساس تکرار کار روزانه (بخش ۱۵.۳ spec): ثبت، کار منتظر، جست‌وجو؛ بعد گروه‌ها. *@
-            @if (CanStockIo)
+            @if (Session.Can(Permissions.DashboardView))
             {
-                @Item("stock-io", "upload", "ورود و خروج")
+                @Item("dashboard", "dashboard", "داشبورد")
             }
             @if (CanInbox)
             {
                 @Item("inbox", "check", "کارتابل", badge: InboxTotal)
             }
-            @if (Session.Can(Permissions.StockView))
+            @if (Session.Can(Permissions.WithdrawalCreate) || Session.Can(Permissions.ReceiptSubmit))
             {
-                @Item("", "box", "اقلام", NavLinkMatch.All)
+                @Item("stock-io", "upload", "ورود و خروج")
             }
-
-            @if (Session.Can(Permissions.StockAdjust))
+            @if (Session.Can(Permissions.StockView) || Session.Can(Permissions.StockAdjust))
             {
-                @GroupStart("stocktake", "انبارگردانی")
-                @if (IsOpen("stocktake"))
-                {
-                    @Item("stocktake-periods", "list", "دوره‌ها")
-                    @Item("stocktakes", "scan", "نوبت‌ها")
-                }
-            }
-
-            @if (Session.Can(Permissions.StockView) || Session.Can(Permissions.ProductsManage))
-            {
-                @GroupStart("stock", "انبار")
-                @if (IsOpen("stock"))
-                {
+                <section class="warehouse-nav-group" aria-label="انبار">
+                    <p class="warehouse-nav-label">انبار</p>
                     @if (Session.Can(Permissions.StockView))
                     {
-                        @Item("locations", "location", "محل‌ها")
-                        @Item("categories", "list", "دسته‌ها")
+                        @Item("products", "box", "اقلام")
                     }
-                    @if (Session.Can(Permissions.ProductsManage))
+                    @if (Session.Can(Permissions.StockAdjust))
                     {
-                        @Item("labels", "barcode", "برچسب")
+                        <div class="warehouse-nav-branch" role="group" aria-label="انبارگردانی">
+                            <p class="warehouse-nav-label">انبارگردانی</p>
+                            @Item("stocktake-periods", "list", "دوره‌ها", nested: true)
+                            @Item("stocktakes", "scan", "نوبت‌ها", nested: true)
+                        </div>
                     }
-                }
+                    @if (Session.Can(Permissions.StockView))
+                    {
+                        <div class="warehouse-nav-branch" role="group" aria-label="تنظیمات انبار">
+                            <p class="warehouse-nav-label">تنظیمات انبار</p>
+                            @Item("locations", "location", "محل‌ها", nested: true)
+                            @Item("categories", "list", "دسته‌ها", nested: true)
+                        </div>
+                    }
+                </section>
             }
-
-            @if (Session.Can(Permissions.DashboardView) || Session.Can(Permissions.ReportsView))
-            {
-                @GroupStart("reports", "گزارش")
-                @if (IsOpen("reports"))
+            <section class="warehouse-nav-group" aria-label="گزارش‌ها و تنظیمات">
+                @if (Session.Can(Permissions.ReportsView))
                 {
-                    @if (Session.Can(Permissions.DashboardView))
-                    {
-                        @Item("dashboard", "dashboard", "داشبورد")
-                    }
-                    @if (Session.Can(Permissions.ReportsView))
-                    {
-                        @Item("reports", "report", "گزارش‌ها")
-                    }
+                    @Item("reports", "report", "گزارش‌ها")
                 }
-            }
+                <button type="button" class="sidebar-link warehouse-settings-trigger" title="تنظیمات" aria-label="تنظیمات" aria-haspopup="dialog" @onclick="OnSettings">
+                    <AppIcon Name="wrench" /><span class="nav-text">تنظیمات</span>
+                </button>
+            </section>
         }
     </nav>
-
-    <button type="button" class="sidebar-collapse-btn" title="@(_collapsed ? "باز کردن منو" : "جمع کردن منو")"
-            aria-label="@(_collapsed ? "باز کردن منو" : "جمع کردن منو")" aria-expanded="@(!_collapsed)" @onclick="ToggleCollapsed">
-        <AppIcon Name="chevron" Size="16" />
-        <span class="nav-text">جمع کردن منو</span>
-    </button>
 </aside>
 
 @code {
-
     [Parameter] public bool DrawerOpen { get; set; }
-    [Parameter] public EventCallback<bool> DrawerOpenChanged { get; set; }
+    [Parameter] public bool Collapsed { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSettings { get; set; }
 
-    private bool _drawerOpen;
-    private bool _collapsed;
-    private string? _organization;
-    private readonly HashSet<string> _closedGroups = [];
-
-    // ورود کامل انباردار در زبانه‌ی «ورود جنس» اقلام است؛ «ورود و خروج» فقط ثبت ساده است.
-    private bool CanStockIo => Session.Can(Permissions.WithdrawalCreate) || Session.Can(Permissions.ReceiptSubmit);
-
-    // در حالت جمع‌شده همه‌ی آیتم‌ها دیده می‌شوند (عنوان گروه نیست که بازش کنند).
-    private bool IsOpen(string group) => _collapsed || !_closedGroups.Contains(group);
-
+    private ElementReference _drawerClose;
+    private bool _drawerWasOpen;
     private bool CanInbox => Session.Can(Permissions.WithdrawalReview) || Session.Can(Permissions.StockReceive);
+    private InboxCounts? _inbox;
+    private DateTime _inboxCheck = DateTime.MinValue;
     private int InboxTotal => (_inbox?.PendingWithdrawals ?? 0) + (_inbox?.PendingReceipts ?? 0);
 
-    private RenderFragment Item(string href, string icon, string text, NavLinkMatch match = NavLinkMatch.Prefix, int badge = 0) => __builder =>
+    private RenderFragment Item(string href, string icon, string title, bool nested = false, int badge = 0) => __builder =>
     {
-        var label = badge > 0 ? $"{text}، {badge} مورد در انتظار" : text;
-        <NavLink class="sidebar-link" href="@href" Match="match" title="@label" aria-label="@label" @onclick="CloseDrawer">
-            <AppIcon Name="@icon" /> <span class="nav-text">@text</span>
+        var label = badge > 0 ? $"{title}، {badge} مورد در انتظار" : title;
+        <NavLink class="@(nested ? "sidebar-link warehouse-nav-child" : "sidebar-link")" href="@href" title="@label" aria-label="@label" @onclick="CloseDrawerAsync">
+            <AppIcon Name="@icon" /><span class="nav-text">@title</span>
             @if (badge > 0)
             {
                 <span class="nav-badge" aria-hidden="true">@JalaliDate.ToPersianDigits(badge > 99 ? "99+" : badge.ToString())</span>
@@ -124,95 +92,37 @@
         </NavLink>
     };
 
-    // شمارنده‌ی کارتابل با هر جابه‌جایی صفحه، حداکثر یک بار در ۳۰ ثانیه (مثل زنگوله‌ی TopBar)؛ نه پیوسته.
-    private InboxCounts? _inbox;
-    private DateTime _inboxCheck = DateTime.MinValue;
-
-    private async Task RefreshInboxAsync(bool force = false)
-    {
-        if (!CanInbox || Session.CurrentUser is not { MustChangePassword: false }) { _inbox = null; return; }
-        if (!force && DateTime.UtcNow - _inboxCheck < TimeSpan.FromSeconds(30)) return;
-        _inboxCheck = DateTime.UtcNow;
-        _inbox = (await Inbox.CountsAsync()).Value;
-        StateHasChanged();
-    }
-
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(() => RefreshInboxAsync());
-
-    private RenderFragment GroupStart(string key, string title) => __builder =>
-    {
-        if (_collapsed)
-        {
-            <div class="nav-divider" role="separator"></div>
-        }
-        else
-        {
-            var open = IsOpen(key);
-            <button type="button" class="nav-section" aria-expanded="@open" @onclick="() => ToggleGroupAsync(key)">
-                <span>@title</span>
-                <AppIcon Name="chevron" Size="14" Class="@(open ? "nav-section-open" : "")" />
-            </button>
-        }
-    };
-
-    protected override void OnParametersSet() => _drawerOpen = DrawerOpen;
-
     protected override void OnInitialized()
     {
         Session.StatusChanged += OnStatusChanged;
         Navigation.LocationChanged += OnLocationChanged;
-        _ = InvokeAsync(async () =>
-        {
-            var info = await AppInfo.LoadAsync();
-            _organization = info.Organization;
-            StateHasChanged();
-            await RefreshInboxAsync(force: true);
-        });
+        OnStatusChanged();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
-        try
+        var justOpened = DrawerOpen && !_drawerWasOpen;
+        _drawerWasOpen = DrawerOpen;
+        if (justOpened) await _drawerClose.FocusAsync(preventScroll: true);
+    }
+
+    private Task CloseDrawerAsync() => DrawerOpen ? OnClose.InvokeAsync() : Task.CompletedTask;
+    private Task OnDrawerKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? CloseDrawerAsync() : Task.CompletedTask;
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(() => RefreshInboxAsync());
+    private void OnStatusChanged() => _ = InvokeAsync(() => RefreshInboxAsync(force: true));
+
+    private async Task RefreshInboxAsync(bool force = false)
+    {
+        if (!CanInbox || Session.CurrentUser is not { MustChangePassword: false })
         {
-            _collapsed = await JS.InvokeAsync<string?>("localStorage.getItem", "pw-nav-collapsed") == "1";
-            var closed = await JS.InvokeAsync<string?>("localStorage.getItem", "pw-nav-closed");
-            foreach (var g in (closed ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)) _closedGroups.Add(g);
-            StateHasChanged();
+            _inbox = null;
         }
-        catch (JSException) { }
-    }
-
-    // ورود، خروج یا تغییر مجوز: منو باید دوباره رسم شود، حتی اگر کارتابل در کار نباشد.
-    private void OnStatusChanged() => _ = InvokeAsync(async () =>
-    {
+        else if (force || DateTime.UtcNow - _inboxCheck >= TimeSpan.FromSeconds(30))
+        {
+            _inboxCheck = DateTime.UtcNow;
+            _inbox = (await Inbox.CountsAsync()).Value;
+        }
         StateHasChanged();
-        await RefreshInboxAsync(force: true);
-    });
-
-    private async Task ToggleCollapsed()
-    {
-        _collapsed = !_collapsed;
-        await SaveAsync("pw-nav-collapsed", _collapsed ? "1" : "0");
-    }
-
-    private async Task ToggleGroupAsync(string key)
-    {
-        if (!_closedGroups.Remove(key)) _closedGroups.Add(key);
-        await SaveAsync("pw-nav-closed", string.Join(',', _closedGroups));
-    }
-
-    private async Task SaveAsync(string key, string value)
-    {
-        try { await JS.InvokeVoidAsync("localStorage.setItem", key, value); }
-        catch (JSException) { }
-    }
-
-    private async Task CloseDrawer()
-    {
-        if (!_drawerOpen) return;
-        _drawerOpen = false;
-        await DrawerOpenChanged.InvokeAsync(false);
     }
 
     public void Dispose()

@@ -46,6 +46,7 @@ builder.Services.AddScoped<ImportClient>();
 builder.Services.AddScoped<CatalogClient>();
 builder.Services.AddScoped<UsersClient>();
 builder.Services.AddScoped<AlertsClient>();
+builder.Services.AddScoped<DeviceCertificateClient>();
 builder.Services.AddScoped<InboxClient>();
 builder.Services.AddScoped<CategoriesClient>();
 builder.Services.AddScoped<AppInfoState>();

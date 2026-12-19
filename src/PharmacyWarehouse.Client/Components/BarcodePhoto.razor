@@ -1,16 +1,21 @@
 @inject IJSRuntime JS
 
 <div class="barcode-photo">
+    <details class="stock-media-picker">
+        <summary class="icon-button product-action product-search-action" title="اسکن بارکد" aria-label="اسکن بارکد"><AppIcon Name="scan" Size="22" /></summary>
+        <div class="stock-media-options">
     <label class="btn btn-sm btn-quiet">
         <input @ref="_camera" type="file" accept="image/*" capture="environment" class="visually-hidden"
                disabled="@_busy" @onchange="() => ReadAsync(_camera)" />
-        عکس با دوربین
+        <AppIcon Name="scan" /> عکس با دوربین
     </label>
     <label class="btn btn-sm btn-quiet">
         <input @ref="_gallery" type="file" accept="image/*" class="visually-hidden"
                disabled="@_busy" @onchange="() => ReadAsync(_gallery)" />
-        انتخاب تصویر
+        <AppIcon Name="upload" /> انتخاب تصویر
     </label>
+        </div>
+    </details>
     @if (_busy) { <small role="status">در حال خواندن تصویر…</small> }
     @if (_error is not null) { <small class="field-error" role="alert">@_error</small> }
 </div>

@@ -256,7 +256,7 @@ public class CatalogItem
     public string SearchKey { get; set; } = "";
 }
 
-// یک ردیف برای هر بارگذاری فهرست مرجع. حذف ندارد.
+// یک ردیف برای هر بارگذاری فایل یا دریافت موفق از سامانه. حذف ندارد.
 public class CatalogImport : IAudited
 {
     public const int MaxFileName = 200;
@@ -268,7 +268,8 @@ public class CatalogImport : IAudited
     public int Invalid { get; set; }
     public int DuplicateGtin { get; set; }
     public DateTime AtUtc { get; set; }
-    public Guid UserId { get; set; }
+    // خالی یعنی دریافت خودکار زمان‌بند از سامانه.
+    public Guid? UserId { get; set; }
     public int Version { get; set; } = 1;
 }
 

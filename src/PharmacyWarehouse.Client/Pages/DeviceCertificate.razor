@@ -1,0 +1,82 @@
+@page "/device-certificate"
+@attribute [Authorize]
+@inject DeviceCertificateClient CertificateApi
+@inject IJSRuntime JS
+
+<PageTitle>گواهی دستگاه‌ها | داروبار</PageTitle>
+
+@* QR آدرس HTTP صفحه‌ی /ca سرور را نشان می‌دهد؛ گوشی با اسکن آن گواهی CA را می‌گیرد (بخش ۱۳ spec).
+   قابل چاپ است تا کنار سرور یا روی دیوار انبار نصب شود. *@
+
+<div class="page-head no-print">
+    <div>
+        <h1>نصب گواهی روی دستگاه‌ها</h1>
+        <p>هر گوشی یا کامپیوتر یک بار گواهی را نصب می‌کند تا برنامه بدون هشدار امنیتی باز شود.</p>
+    </div>
+    @if (_info is { Available: true })
+    {
+        <button type="button" class="btn btn-secondary" @onclick="PrintAsync"><AppIcon Name="print" Size="15" /> چاپ</button>
+    }
+</div>
+
+@if (_error is not null)
+{
+    <div class="form-alert mb-2" role="alert"><AppIcon Name="warning" /> <span>@_error</span></div>
+}
+else if (_info is null)
+{
+    <div class="loading-line">در حال بارگذاری…</div>
+}
+else
+{
+    @if (!_info.Available)
+    {
+        <div class="form-alert mb-2" role="status"><AppIcon Name="info" /> <span>@_info.Reason</span></div>
+    }
+    else
+    {
+        <section class="card-emu cert-qr-card">
+            <h2 class="print-only">نصب گواهی داروبار روی گوشی</h2>
+            <div class="cert-qr" aria-label="QR آدرس دریافت گواهی">@((MarkupString)_info.QrSvg!)</div>
+            <p class="cert-url"><bdi dir="ltr">@_info.PageUrl</bdi></p>
+            <ol class="cert-steps">
+                <li>گوشی و سرور باید به یک شبکه (همان Wi-Fi داروخانه) وصل باشند.</li>
+                <li>QR را با دوربین گوشی اسکن کنید (آیفون: حتماً در Safari باز شود).</li>
+                <li>در صفحه‌ای که باز می‌شود «دریافت گواهی» را بزنید و مراحل اندروید یا آیفون را انجام دهید.</li>
+            </ol>
+        </section>
+    }
+
+    @if (_info.Fingerprint is not null)
+    {
+        <section class="card-emu">
+            <h2 class="hub-title">مشخصات گواهی</h2>
+            <p>اثر انگشت SHA-256 (برای مقایسه با چیزی که گوشی هنگام نصب نشان می‌دهد):</p>
+            <p><code class="cert-fingerprint" dir="ltr">@_info.Fingerprint</code></p>
+            @if (_info.ExpiresAt is { } expires)
+            {
+                <p>اعتبار تا <bdi>@JalaliDate.FormatDate(expires.UtcDateTime)</bdi></p>
+            }
+        </section>
+    }
+
+    <section class="card-emu no-print">
+        <h2 class="hub-title">کامپیوترهای ویندوز</h2>
+        <p>پوشه‌ی <b>for-devices</b> را از دسکتاپ سرور (داخل <b>Darubar-Certificates</b>) روی کامپیوتر کپی کنید و <b>install-ca.bat</b> را از داخل آن اجرا کنید.
+           فایل <b dir="ltr">pharmacywarehouse-root.pfx</b> را هرگز روی کامپیوتر یا گوشی دیگری نبرید.</p>
+    </section>
+}
+
+@code {
+    private CaInfoResponse? _info;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await CertificateApi.GetAsync();
+        if (result.IsSuccess) _info = result.Value;
+        else _error = result.ErrorMessage;
+    }
+
+    private async Task PrintAsync() => await JS.InvokeVoidAsync("print");
+}

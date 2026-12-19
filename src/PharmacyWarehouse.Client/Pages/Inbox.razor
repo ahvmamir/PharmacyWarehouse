@@ -28,10 +28,10 @@ else
     @if (CanWithdrawals && CanReceipts)
     {
         <div class="tab-bar" role="tablist">
-            <button type="button" role="tab" aria-selected="@(Active == "out" ? "true" : "false")" class="tab @(Active == "out" ? "active" : "")" @onclick='() => SelectTab("out")'>
+            <button type="button" role="tab" aria-selected="@(Active == "out" ? "true" : "false")" class="tab @(Active == "out" ? "active" : "")" @onclick='() => SelectTab("out")'><AppIcon Name="download" />
                 برداشت‌ها @Count(_counts?.PendingWithdrawals)
             </button>
-            <button type="button" role="tab" aria-selected="@(Active == "in" ? "true" : "false")" class="tab @(Active == "in" ? "active" : "")" @onclick='() => SelectTab("in")'>
+            <button type="button" role="tab" aria-selected="@(Active == "in" ? "true" : "false")" class="tab @(Active == "in" ? "active" : "")" @onclick='() => SelectTab("in")'><AppIcon Name="upload" />
                 ورودها @Count(_counts?.PendingReceipts)
             </button>
         </div>

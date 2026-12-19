@@ -45,6 +45,7 @@
             </EmptyContent>
         </ProductCombobox>
     </div>
+    <div class="receive-phone-scan"><BarcodePhoto OnScan="AddCodeAsync" /></div>
     @if (_scanError is not null)
     {
         <div class="form-alert mt-3 mb-0" role="alert">@_scanError</div>
@@ -52,7 +53,7 @@
     @if (CanDefine)
     {
         <div class="mt-2">
-            <button type="button" class="btn btn-link btn-sm p-0 align-baseline" @onclick="() => { StartNewProduct(null); }">تعریف قلم بدون بارکد</button>
+            <button type="button" class="btn btn-link btn-sm p-0 align-baseline" @onclick="() => { StartNewProduct(null); }"><AppIcon Name="plus" /> تعریف قلم بدون بارکد</button>
         </div>
     }
 </section>
@@ -145,7 +146,7 @@ else
                         </button>
                     }
                     <button type="button" class="btn @(reviewCount == 0 ? "btn-primary" : "btn-quiet")"
-                            disabled="@(_busy || incompleteCount > 0)" @onclick="SubmitAsync">
+                            disabled="@(_busy || incompleteCount > 0)" @onclick="SubmitAsync"><AppIcon Name="check" />
                         @(_busy ? "در حال ثبت…" : $"ثبت ورود · {JalaliDate.ToPersianDigits(total.ToString())} جعبه")
                     </button>
                     @if (incompleteCount > 0)
@@ -174,9 +175,9 @@ else
                 <div class="d-flex gap-2 flex-wrap">
                     @if (NextIncomplete(openRow) is not null)
                     {
-                        <button type="button" class="btn btn-primary" @onclick="() => OpenNextIncomplete(openRow)">ردیف بعدی برای تکمیل</button>
+                        <button type="button" class="btn btn-primary" @onclick="() => OpenNextIncomplete(openRow)"><AppIcon Name="next" /> ردیف بعدی برای تکمیل</button>
                     }
-                    <button type="button" class="btn @(NextIncomplete(openRow) is null ? "btn-primary" : "btn-quiet")" @onclick="CloseRow">بازگشت به فهرست</button>
+                    <button type="button" class="btn @(NextIncomplete(openRow) is null ? "btn-primary" : "btn-quiet")" @onclick="CloseRow"><AppIcon Name="back" /> بازگشت به فهرست</button>
                 </div>
                 <div class="d-flex gap-2 flex-wrap">
                     <button type="button" class="btn btn-sm btn-quiet" @onclick="() => AddSiblingBatch(openRow)"><AppIcon Name="plus" Size="15" /> بچ دیگر از همین قلم</button>
@@ -208,11 +209,11 @@ else
             <div class="form-alert" role="alert">این قلم غیرفعال است.</div>
         }
 
-        <h3 class="mt-3">بچ</h3>
+        <h3 class="mt-3">بچ‌های پیشنهادی</h3>
         @foreach (var batch in product.Batches)
         {
-            <label class="linked-item" @key="batch.Id">
-                <input type="radio" name="@radio" class="form-check-input" checked="@(row.BatchId == batch.Id)" @onchange="() => SelectBatch(row, batch.Id)" />
+            var draft = _rows.FirstOrDefault(r => r.ProductId == row.ProductId && r.BatchId == batch.Id);
+            <div class="linked-item" @key="batch.Id">
                 <span style="flex:1;">
                     <bdi>@batch.BatchNumber</bdi>
                     — انقضا: @(batch.ExpiryText ?? "—")
@@ -222,7 +223,16 @@ else
                     }
                     — موجودی: @JalaliDate.ToPersianDigits(batch.OnHand.ToString())
                 </span>
-            </label>
+                @if (draft is null)
+                {
+                    <input type="number" class="form-control receive-suggested-quantity" min="0" step="1" value="0"
+                           aria-label="@($"تعداد بچ {batch.BatchNumber}")" @onchange="e => AddSuggestedBatch(row, batch.Id, e)" />
+                }
+                else
+                {
+                    <span class="status-badge">@JalaliDate.ToPersianDigits(draft.Quantity.ToString()) در فهرست</span>
+                }
+            </div>
         }
         @if (product.Batches.Count > 0)
         {
@@ -295,9 +305,9 @@ else
             <div class="form-field">
                 <label for="@(prefix)-qty">تعداد (جعبه) <span class="required">*</span></label>
                 <div class="d-flex align-items-center gap-2">
-                    <button type="button" class="btn btn-quiet" aria-label="کم کن" disabled="@(row.Quantity <= 1)" @onclick="() => row.Quantity = Math.Max(1, row.Quantity - 1)">−</button>
+                    <button type="button" class="btn btn-quiet" aria-label="کم کن" disabled="@(row.Quantity <= 1)" @onclick="() => row.Quantity = Math.Max(1, row.Quantity - 1)"><AppIcon Name="minus" /> </button>
                     <input id="@(prefix)-qty" type="number" min="1" step="1" class="form-control" dir="ltr" style="max-width:110px;text-align:center;" @bind="row.Quantity" />
-                    <button type="button" class="btn btn-quiet" aria-label="زیاد کن" @onclick="() => row.Quantity++">+</button>
+                    <button type="button" class="btn btn-quiet" aria-label="زیاد کن" @onclick="() => row.Quantity++"><AppIcon Name="plus" /> </button>
                 </div>
                 <FieldError Field="Quantity" Errors="row.Errors" />
             </div>
@@ -316,32 +326,22 @@ else
         var prefix = "new-" + row.Key.ToString("N");
 
         <h3>مشخصات قلم</h3>
-        <CatalogSuggest Barcode="@row.NewBarcode" Name="@np.Name" OnUse="item => UseCatalogAsync(row, item)" />
-        @if (_similar.Count > 0)
-        {
-            <div class="form-alert warning">
-                <AppIcon Name="warning" />
-                <div>
-                    <span>قلم‌های مشابه از قبل هست. اگر یکی از این‌هاست، همان را انتخاب کنید تا قلم تکراری ساخته نشود:</span>
-                    <ul class="similar-list">
-                        @foreach (var item in _similar)
-                        {
-                            <li @key="item.Id">
-                                <bdi>@item.Name</bdi>
-                                <small class="cell-sub">@string.Join(" · ", new[] { item.Brand, item.PackDescription }.Where(x => !string.IsNullOrEmpty(x)))</small>
-                                <button type="button" class="btn btn-sm btn-quiet" @onclick="() => UseExistingAsync(row, item)">همین است</button>
-                            </li>
-                        }
-                    </ul>
-                </div>
-            </div>
-        }
         <div class="form-grid">
             <div class="form-field">
                 <label for="@(prefix)-name">نام و دوز <span class="required">*</span></label>
-                <input id="@(prefix)-name" class="form-control" @ref="_newNameInput" @bind="np.Name" @bind:after="() => NewProductChangedAsync(row)" maxlength="@ProductRules.MaxName" />
+                <div class="suggest-anchor">
+                    <input id="@(prefix)-name" class="form-control" autocomplete="off" @ref="_newNameInput" @bind="np.Name" @bind:event="oninput" @bind:after="() => NewProductChangedAsync(row)" maxlength="@ProductRules.MaxName"
+                           @onfocus="() => _newNameFocused = true" @onblur="() => _newNameFocused = false" />
+                    @* پیشنهاد مرجع و قلم مشابه زیر فیلد شناورند تا فیلدهای پایین جابه‌جا نشوند؛ mousedown پیش‌گیری می‌شود تا کلیک دکمه فیلد را از تمرکز نیندازد. *@
+                    <div class="suggest-pop @(_newNameFocused ? "" : "suggest-hidden")" @onmousedown:preventDefault>
+                        @* قلم مشابه اول: جلوگیری از قلم تکراری مهم‌تر از پیشنهاد مرجع است. *@
+                        @SimilarList(row)
+                        <CatalogSuggest Barcode="@row.NewBarcode" Name="@np.Name" OnUse="item => UseCatalogAsync(row, item)" />
+                    </div>
+                </div>
                 <FieldError Field="NewProduct.Name" Errors="row.Errors" />
             </div>
+
             <div class="form-field">
                 <label for="@(prefix)-brand">برند</label>
                 <input id="@(prefix)-brand" class="form-control" @bind="np.Brand" @bind:after="() => NewProductChangedAsync(row)" maxlength="@ProductRules.MaxBrand" />
@@ -391,6 +391,29 @@ else
     private List<CategoryItem> _categories = [];
     private List<ProductListItem> _similar = [];
     private ElementReference _newNameInput;
+    private bool _newNameFocused;
+
+    // قلم‌های موجود شبیه نام و برند تایپ‌شده، تا قلم تکراری ساخته نشود.
+    private RenderFragment SimilarList(ReceiveRow row) => __builder =>
+    {
+        if (_similar.Count == 0) return;
+        <div class="form-alert warning">
+            <AppIcon Name="warning" />
+            <div>
+                <span>قلم مشابه از قبل هست؛ اگر یکی از این‌هاست، همان را انتخاب کنید:</span>
+                <ul class="similar-list">
+                    @foreach (var item in _similar)
+                    {
+                        <li @key="item.Id">
+                            <bdi>@item.Name</bdi>
+                            <small class="cell-sub">@string.Join(" · ", new[] { item.Brand, item.PackDescription }.Where(x => !string.IsNullOrEmpty(x)))</small>
+                            <button type="button" class="btn btn-sm btn-quiet" @onclick="() => UseExistingAsync(row, item)"><AppIcon Name="check" /> همین است</button>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    };
     private bool _focusNewName;
     private int _similarSeq;
 
@@ -908,6 +931,23 @@ else
         };
         _rows.Insert(_rows.IndexOf(source) + 1, row);
         _openKey = row.Key;
+    }
+
+    private void AddSuggestedBatch(ReceiveRow source, Guid batchId, ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var quantity) || quantity <= 0 ||
+            _rows.Any(row => row.ProductId == source.ProductId && row.BatchId == batchId))
+            return;
+
+        var row = source;
+        if (source.BatchId is not null || source.Serials.Count > 0 || !string.IsNullOrWhiteSpace(source.BatchNumber))
+        {
+            row = new ReceiveRow { ProductId = source.ProductId, ProductName = source.ProductName, Detail = source.Detail };
+            _rows.Insert(_rows.IndexOf(source) + 1, row);
+        }
+
+        SelectBatch(row, batchId);
+        row.Quantity = quantity;
     }
 
     private void SelectBatch(ReceiveRow row, Guid? id)

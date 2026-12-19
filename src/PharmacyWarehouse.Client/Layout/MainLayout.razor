@@ -4,18 +4,18 @@
 @inject NavigationManager Navigation
 @inject ToastService Toasts
 
-<div class="app-shell">
-    <NavMenu @bind-DrawerOpen="_drawerOpen" />
+<div class="app-shell @(_sidebarCollapsed ? "sidebar-collapsed" : "")">
+    <NavMenu DrawerOpen="_drawerOpen" Collapsed="_sidebarCollapsed" OnClose="CloseDrawerAsync" OnSettings="OpenSettings" />
 
     <div class="main-area">
-        <TopBar OnMenu="() => _drawerOpen = !_drawerOpen" />
+        <TopBar @ref="_topBar" DrawerOpen="_drawerOpen" OnMenu="ToggleDrawer" SidebarCollapsed="_sidebarCollapsed" OnSidebarToggle="ToggleSidebar" />
 
         @if (Session.IdentityLoadFailed)
         {
             <div class="banner" role="alert">
                 <span>ارتباط با سرور برقرار نشد؛ وضعیت ورود شما مشخص نیست.</span>
                 <button type="button" class="btn btn-sm btn-quiet" disabled="@_retrying" @onclick="RetryAsync">
-                    @(_retrying ? "در حال تلاش…" : "تلاش دوباره")
+                    <AppIcon Name="refresh" /> @(_retrying ? "در حال تلاش…" : "تلاش دوباره")
                 </button>
             </div>
         }
@@ -29,25 +29,89 @@
 
         <div class="content-scroll">
             <main class="content">
-                @Body
+                @if (!SettingsOnRoute)
+                {
+                    @Body
+                }
             </main>
         </div>
     </div>
 </div>
 
-<div class="toasts" aria-live="polite">
-    @foreach (var toast in Toasts.Toasts)
-    {
-        <div class="toast-emu @(toast.IsWarning ? "warning" : "")" role="status">
-            <AppIcon Name="@(toast.IsWarning ? "warning" : "check")" />
-            <span>@toast.Message</span>
-        </div>
-    }
-</div>
+@if (Session.CurrentUser is { MustChangePassword: false } && (_settingsOpen || SettingsOnRoute))
+{
+    <SettingsWindow Path="@(_settingsOpen ? "settings" : CurrentPath)" Group="@_settingsGroup" OnGroup="SelectSettingsGroup" OnClose="CloseSettings" Notifications="@ToastList">
+        @if (SettingsOnRoute)
+        {
+            @Body
+        }
+    </SettingsWindow>
+}
+else
+{
+    @ToastList
+}
 
 @code {
+    private RenderFragment ToastList => __builder =>
+    {
+        <div class="toasts" aria-live="polite">
+            @foreach (var toast in Toasts.Toasts)
+            {
+                <div class="toast-emu @(toast.IsWarning ? "warning" : "")" role="status">
+                    <AppIcon Name="@(toast.IsWarning ? "warning" : "check")" />
+                    <span>@toast.Message</span>
+                </div>
+            }
+        </div>
+    };
+
     private bool _retrying;
     private bool _drawerOpen;
+    private bool _sidebarCollapsed;
+
+    private bool _settingsOpen;
+    private string? _settingsGroup;
+    private string? _settingsReturn;
+    private string CurrentPath => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+    private bool SettingsOnRoute => SettingsWindow.IsSettingsPath(CurrentPath) && CurrentPath != "account";
+
+    private void OpenSettings()
+    {
+        _drawerOpen = false;
+        _settingsReturn = Navigation.Uri;
+        _settingsGroup = null;
+        _settingsOpen = true;
+    }
+
+    private void CloseSettings()
+    {
+        _settingsOpen = false;
+        _settingsGroup = null;
+        if (SettingsOnRoute)
+        {
+            Navigation.NavigateTo(_settingsReturn ?? Navigation.BaseUri);
+        }
+        _settingsReturn = null;
+    }
+
+    private void SelectSettingsGroup(string group)
+    {
+        _settingsGroup = group;
+        if (SettingsOnRoute && CurrentPath != "settings") Navigation.NavigateTo("settings");
+    }
+
+    private void ToggleSidebar() => _sidebarCollapsed = !_sidebarCollapsed;
+    private TopBar? _topBar;
+
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    private async Task CloseDrawerAsync()
+    {
+        if (!_drawerOpen) return;
+        _drawerOpen = false;
+        if (_topBar is not null) await _topBar.FocusMenuAsync();
+    }
 
     private bool MustChangePassword => Session.CurrentUser is { MustChangePassword: true };
 
@@ -72,8 +136,11 @@
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
-        if (_drawerOpen) _ = InvokeAsync(() => { _drawerOpen = false; StateHasChanged(); });
         EnforcePasswordChange();
+        _drawerOpen = false;
+        _settingsOpen = false;
+        if (!SettingsOnRoute) _settingsReturn = null;
+        _ = InvokeAsync(StateHasChanged);
     }
 
     // کاربرِ دارای رمز اولیه فقط صفحه‌ی حساب را می‌بیند (خروج از منو آزاد است).

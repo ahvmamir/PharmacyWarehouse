@@ -23,7 +23,7 @@
 {
     <div class="form-alert" role="alert">
         <AppIcon Name="warning" /> <span>@_error</span>
-        <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync">تازه‌سازی</button>
+        <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync"><AppIcon Name="refresh" /> تازه‌سازی</button>
     </div>
 }
 
@@ -62,7 +62,7 @@ else
                         <button type="button" class="btn btn-sm btn-ghost" @onclick="() => OpenNew(item)"><AppIcon Name="plus" Size="13" /> زیرشاخه</button>
                     }
                     <button type="button" class="icon-button" title="ویرایش" aria-label="ویرایش @item.Name" @onclick="() => OpenEdit(item)"><AppIcon Name="edit" Size="16" /></button>
-                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => ToggleAsync(item)">@(item.IsActive ? "غیرفعال کن" : "فعال کن")</button>
+                    <button type="button" class="btn btn-sm btn-ghost" @onclick="() => ToggleAsync(item)"><AppIcon Name="@(item.IsActive ? "close" : "check")" /> @(item.IsActive ? "غیرفعال کن" : "فعال کن")</button>
                     <button type="button" class="icon-button danger" title="حذف" aria-label="حذف @item.Name" @onclick="() => _delete = item"><AppIcon Name="trash" Size="16" /></button>
                 }
             </div>
@@ -106,8 +106,8 @@ else
 
             <DraftBar State="_draft" OnClear="ClearDraftAsync" />
             <div class="modal-actions">
-                <button type="submit" class="btn btn-primary" disabled="@_busy">@(_busy ? "در حال ذخیره…" : "ذخیره")</button>
-                <button type="button" class="btn btn-quiet" @onclick="CloseDialog">انصراف</button>
+                <button type="submit" class="btn btn-primary" disabled="@_busy"><AppIcon Name="check" /> @(_busy ? "در حال ذخیره…" : "ذخیره")</button>
+                <button type="button" class="btn btn-quiet" @onclick="CloseDialog"><AppIcon Name="close" /> انصراف</button>
             </div>
         </EditForm>
     </ModalDialog>

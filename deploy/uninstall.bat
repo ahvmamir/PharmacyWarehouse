@@ -28,7 +28,7 @@ set "CONFIRM="
 set /p "CONFIRM=Type YES in capital letters to continue, anything else cancels: "
 if not "%CONFIRM%"=="YES" goto cancel
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0uninstall.ps1" -Confirm:$false
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0uninstall.ps1" -Force
 if errorlevel 1 goto fail
 
 echo.

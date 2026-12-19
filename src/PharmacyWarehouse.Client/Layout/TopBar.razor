@@ -6,12 +6,22 @@
 @inject AppInfoState AppInfo
 @inject IJSRuntime JS
 
-@* نوار بالای محتوا. گوشه‌ی چپ (سمت دور در راست‌به‌چپ): کاربر، زنگوله، منوی ⋮. در موبایل دکمه‌ی منو سمت راست است. *@
+@* نوار بالای محتوا. گوشه‌ی چپ (سمت دور در راست‌به‌چپ): کاربر، زنگوله، منوی ⋮. در موبایل دکمهٔ منو سمت راست است. *@
 <header class="topbar">
-    <button type="button" class="icon-button topbar-menu" aria-label="منو" @onclick="() => OnMenu.InvokeAsync()">
-        <AppIcon Name="list" Size="22" />
+    <button @ref="_menuButton" type="button" class="icon-button topbar-menu"
+            title="منوی اصلی" aria-label="منوی اصلی" aria-controls="main-sidebar"
+            aria-expanded="@(DrawerOpen ? "true" : "false")" @onclick="OnMenu">
+        <AppIcon Name="sidebar-toggle" Size="20" />
     </button>
-    <span class="topbar-title">@AppInfoResponse.ProductName</span>
+    <button type="button" class="icon-button topbar-sidebar-desktop" aria-controls="main-sidebar"
+            aria-expanded="@(!SidebarCollapsed)" aria-label="@(SidebarCollapsed ? "باز کردن نوار کناری" : "جمع کردن نوار کناری")"
+            title="@(SidebarCollapsed ? "باز کردن نوار کناری" : "جمع کردن نوار کناری")" @onclick="OnSidebarToggle">
+        <AppIcon Name="sidebar-toggle" Size="20" />
+    </button>
+    @if (Session.CurrentUser is { MustChangePassword: false })
+    {
+        <PageBreadcrumbs RelativeUri="@Navigation.ToBaseRelativePath(Navigation.Uri)" />
+    }
 
     <div class="topbar-spacer"></div>
 
@@ -28,17 +38,14 @@
 
             @AlertBell
 
-            <div class="menu-wrap">
-                <button type="button" class="alert-bell" title="بیشتر" aria-label="بیشتر" aria-haspopup="menu" aria-expanded="@_menuOpen" @onclick="() => _menuOpen = !_menuOpen">
+            <div class="menu-wrap" @onkeydown="CloseMoreOnEscape">
+                <button type="button" class="alert-bell" title="بیشتر" aria-label="بیشتر" aria-haspopup="menu" aria-expanded="@_menuOpen" @onclick="ToggleMore">
                     <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" /></svg>
                 </button>
                 @if (_menuOpen)
                 {
                     <div class="menu-backdrop" @onclick="() => _menuOpen = false"></div>
                     <div class="menu-pop" role="menu">
-                        <a class="menu-item" role="menuitem" href="settings" @onclick="() => _menuOpen = false">
-                            <AppIcon Name="wrench" /> تنظیمات
-                        </a>
                         <button type="button" class="menu-item" role="menuitem" @onclick="NextThemeAsync">
                             <AppIcon Name="@ThemeIcon" /> @ThemeLabel
                         </button>
@@ -58,14 +65,24 @@
 @if (_serverVersion is not null && !AppVersion.Same(_serverVersion, ClientVersion))
 {
     @* کلاینت قدیمی در کش مرورگر بعد از به‌روزرسانی سرور؛ ممکن است با Api جدید درست کار نکند. *@
-    <button type="button" class="version-stale" @onclick="Reload">نسخه‌ی جدید نصب شده؛ برای بارگذاری کلیک کنید (Ctrl+F5)</button>
+    <button type="button" class="version-stale" @onclick="Reload"><AppIcon Name="refresh" /> نسخه‌ی جدید نصب شده؛ برای بارگذاری کلیک کنید (Ctrl+F5)</button>
 }
 
 @code {
+    [Parameter] public bool DrawerOpen { get; set; }
     [Parameter] public EventCallback OnMenu { get; set; }
+    [Parameter] public bool SidebarCollapsed { get; set; }
+    [Parameter] public EventCallback OnSidebarToggle { get; set; }
+
+    private ElementReference _menuButton;
+
+    public ValueTask FocusMenuAsync() => _menuButton.FocusAsync(preventScroll: true);
+
 
     private static readonly string? ClientVersion = AppVersion.Of(typeof(App).Assembly);
     private string? _serverVersion;
+    private IReadOnlyList<AlertItem> _alerts = [];
+    private bool _alertsOpen;
     private int _alertCount;
     private bool _alertUrgent;
     private DateTime _lastCheck = DateTime.MinValue;
@@ -97,12 +114,15 @@
         if (Session.CurrentUser is { MustChangePassword: false } && Session.Can(Permissions.StockView))
         {
             var alerts = (await AlertsApi.ListAsync()).Value ?? [];
+            _alerts = alerts;
             _alertCount = alerts.Count;
             _alertUrgent = alerts.Any(a => a.Severity != AlertSeverity.Info);
         }
         else
         {
+            _alerts = [];
             _alertCount = 0;
+            _alertsOpen = false;
         }
 
         StateHasChanged();
@@ -113,14 +133,53 @@
         if (Session.CurrentUser is not { MustChangePassword: false } || !Session.Can(Permissions.StockView)) return;
 
         var label = _alertCount > 0 ? $"اعلان‌ها، {_alertCount} مورد" : "اعلان‌ها";
-        <a class="@(OnAlerts ? "alert-bell active" : "alert-bell")" href="alerts" title="اعلان‌ها" aria-label="@label">
+        <div class="menu-wrap" @onkeydown="CloseAlertsOnEscape">
+        <button type="button" class="@(OnAlerts ? "alert-bell active" : "alert-bell")" title="اعلان‌ها" aria-label="@label"
+                aria-expanded="@_alertsOpen" aria-controls="alert-preview" @onclick="ToggleAlerts">
             <AppIcon Name="bell" Size="17" />
             @if (_alertCount > 0)
             {
                 <span class="alert-bell-count @(_alertUrgent ? "urgent" : "")" aria-hidden="true">@JalaliDate.ToPersianDigits(_alertCount > 9 ? "9+" : _alertCount.ToString())</span>
             }
-        </a>
+        </button>
+        @if (_alertsOpen)
+        {
+            <div class="menu-backdrop" @onclick="() => _alertsOpen = false"></div>
+            <section id="alert-preview" class="menu-pop warehouse-alert-preview" aria-label="خلاصهٔ اعلان‌ها">
+                @if (_alerts.Count == 0) { <p>اعلانی وجود ندارد.</p> }
+                @foreach (var alert in _alerts.Take(4))
+                {
+                    <div class="warehouse-alert-entry">
+                        <strong>@alert.Title</strong><small>@alert.Detail</small>
+                    </div>
+                }
+                <a class="menu-item" href="alerts" @onclick="() => _alertsOpen = false">مشاهدهٔ همهٔ اعلان‌ها</a>
+            </section>
+        }
+        </div>
     };
+
+    private void ToggleAlerts()
+    {
+        _menuOpen = false;
+        _alertsOpen = !_alertsOpen;
+    }
+
+    private void ToggleMore()
+    {
+        _alertsOpen = false;
+        _menuOpen = !_menuOpen;
+    }
+
+    private void CloseMoreOnEscape(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") _menuOpen = false;
+    }
+
+    private void CloseAlertsOnEscape(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") _alertsOpen = false;
+    }
 
     private bool OnAlerts => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("alerts", StringComparison.OrdinalIgnoreCase);
 
@@ -146,7 +205,12 @@
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         _menuOpen = false;
-        _ = InvokeAsync(() => RefreshAsync(force: e.Location.Contains("/alerts")));
+        _alertsOpen = false;
+        _ = InvokeAsync(async () =>
+        {
+            StateHasChanged();
+            await RefreshAsync(force: e.Location.Contains("/alerts", StringComparison.Ordinal));
+        });
     }
 
     private async Task NextThemeAsync()

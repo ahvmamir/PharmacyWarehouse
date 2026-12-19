@@ -1,0 +1,107 @@
+@inject ApiAuthenticationStateProvider Session
+
+@{
+    var trail = GetTrail();
+}
+@if (trail.Length > 0)
+{
+    <nav class="warehouse-trail no-print" aria-label="مسیر جاری">
+        <ol>
+            @for (var i = 0; i < trail.Length; i++)
+            {
+                var item = trail[i];
+                <li>
+                    @if (i > 0)
+                    {
+                        <AppIcon Name="chevron" Size="13" />
+                    }
+                    @if (item.Path is { } path)
+                    {
+                        <a href="@path">@item.Label</a>
+                    }
+                    else
+                    {
+                        <span aria-current="page">@item.Label</span>
+                    }
+                </li>
+            }
+        </ol>
+    </nav>
+    @if (trail.Length > 1)
+    {
+        var parent = trail[^2];
+        <a class="icon-button warehouse-back" href="@parent.Path" title="بازگشت" aria-label="@($"بازگشت به {parent.Label}")">
+            <AppIcon Name="chevron-right" Size="19" />
+        </a>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public string RelativeUri { get; set; } = "";
+
+    private readonly record struct Crumb(string Label, string? Path = null);
+
+    private Crumb[] GetTrail()
+    {
+        var path = RelativeUri.Split('?', '#')[0].Trim('/').ToLowerInvariant();
+        Crumb[] trail = path switch
+        {
+            "" => [new("ورود و خروج")],
+            "dashboard" => [new("داشبورد")],
+            "stock-io" => [new("ورود و خروج")],
+            "inbox" => [new("کارتابل")],
+            "products" => [new("اقلام")],
+            "stocktake-periods" => [new("دوره‌های انبارگردانی")],
+            "stocktakes" => [new("نوبت‌های انبارگردانی")],
+            "locations" => [new("محل‌ها")],
+            "categories" => [new("دسته‌ها")],
+            "reports" => [new("گزارش‌ها")],
+            "settings" => [new("تنظیمات")],
+            "alerts" => [new("اعلان‌ها")],
+            "receive" => [new("اقلام", "products"), new("ورود جنس")],
+            "admin/roles" => Settings("نقش‌ها و مجوزها"),
+            "admin/users" => Settings("کاربران"),
+            "admin/import" => Settings("ورود و خروج Excel"),
+            "admin/data" => Settings("پشتیبان"),
+            "admin/settings" => Settings("آستانه‌های انقضا"),
+            "catalog" => Settings("فهرست مرجع اقلام"),
+            "account" => Settings("حساب من"),
+            "device-certificate" => Settings("گواهی دستگاه‌ها"),
+            "products/new" when Session.Can(Permissions.StockView) => [new("اقلام", "products"), new("قلم جدید")],
+            "stocktakes/commands" when Session.Can(Permissions.StockAdjust) => [new("انبارگردانی‌ها", "stocktakes"), new("بارکدهای فرمان")],
+            "review" when Session.Can(Permissions.WithdrawalReview) => [new("کارتابل", "inbox?tab=out"), new("بررسی برداشت‌ها")],
+            "receipts/review" when Session.Can(Permissions.StockReceive) => [new("کارتابل", "inbox?tab=in"), new("بررسی ورودها")],
+            "withdraw" when Session.Can(Permissions.WithdrawalCreate) => [new("ورود و خروج", "stock-io"), new("ثبت برداشت")],
+            "my-withdrawals" when Session.Can(Permissions.WithdrawalCreate) => [new("ورود و خروج", "stock-io"), new("برداشت‌های من")],
+            _ => DetailTrail(path.Split('/'))
+        };
+        return path is "" or "dashboard" or "stock-io" ? trail : [new("خانه", ""), .. trail];
+    }
+
+    private static Crumb[] Settings(string current) => [new("تنظیمات", "settings"), new(current)];
+
+    private Crumb[] DetailTrail(string[] segments) => segments switch
+    {
+        ["products", var id, "edit"] when Guid.TryParse(id, out _) && Session.Can(Permissions.StockView)
+            => [new("اقلام", "products"), new("جزئیات قلم", $"products/{id}"), new("ویرایش قلم")],
+        ["products", var id] when Guid.TryParse(id, out _) && Session.Can(Permissions.StockView)
+            => [new("اقلام", "products"), new("جزئیات قلم")],
+        ["stocktake-periods", var id] when Guid.TryParse(id, out _) && Session.Can(Permissions.StockAdjust)
+            => [new("دوره‌های انبارگردانی", "stocktake-periods"), new("جزئیات دوره")],
+        ["stocktakes", var id] when Guid.TryParse(id, out _) && Session.Can(Permissions.StockAdjust)
+            => [new("انبارگردانی‌ها", "stocktakes"), new("جزئیات نوبت")],
+        ["dashboard", var section] when Session.Can(Permissions.DashboardView)
+            => [new("داشبورد", "dashboard"), new(DashboardSection(section))],
+        _ => []
+    };
+
+    private static string DashboardSection(string section) => section switch
+    {
+        "expiry" => "انقضا",
+        "below-min" => "کمتر از حداقل",
+        "consumption" => "مصرف خالص",
+        "corrections" => "اصلاح و اسقاط",
+        "unreviewed" => "تأییدنشده‌ها",
+        _ => "جزئیات داشبورد"
+    };
+}

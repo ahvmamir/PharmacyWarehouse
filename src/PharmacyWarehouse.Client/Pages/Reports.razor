@@ -14,8 +14,8 @@
 </div>
 
 <div class="tabs">
-    <button type="button" class="tab @(_tab == ReportTab.Movements ? "active" : "")" @onclick="() => SwitchTabAsync(ReportTab.Movements)">حرکت‌ها</button>
-    <button type="button" class="tab @(_tab == ReportTab.Consumption ? "active" : "")" @onclick="() => SwitchTabAsync(ReportTab.Consumption)">مصرف</button>
+    <button type="button" class="tab @(_tab == ReportTab.Movements ? "active" : "")" @onclick="() => SwitchTabAsync(ReportTab.Movements)"><AppIcon Name="move" /> حرکت‌ها</button>
+    <button type="button" class="tab @(_tab == ReportTab.Consumption ? "active" : "")" @onclick="() => SwitchTabAsync(ReportTab.Consumption)"><AppIcon Name="report" /> مصرف</button>
 </div>
 
 <div class="toolbar">
@@ -24,7 +24,7 @@
         <div class="segmented">
             @foreach (var days in DayOptions)
             {
-                <button type="button" class="@(_days == days ? "on" : "")" @onclick="() => SetDaysAsync(days)">@JalaliDate.ToPersianDigits(days.ToString()) روز</button>
+                <button type="button" class="@(_days == days ? "on" : "")" @onclick="() => SetDaysAsync(days)"><AppIcon Name="history" /> @JalaliDate.ToPersianDigits(days.ToString()) روز</button>
             }
         </div>
     </div>
@@ -68,7 +68,7 @@
 {
     <div class="form-alert" role="alert">
         <AppIcon Name="warning" /> <span>@_error</span>
-        <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync">تازه‌سازی</button>
+        <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync"><AppIcon Name="refresh" /> تازه‌سازی</button>
     </div>
 }
 
@@ -82,7 +82,7 @@
         }
         else
         {
-            <section class="table-card">
+            <section class="table-card table-scroll" tabindex="0" role="region" aria-label="حرکت‌های موجودی">
                 <table class="data-table">
                     <thead><tr><th>زمان</th><th>نوع</th><th>قلم</th><th>بچ</th><th>تعداد</th>@if (_product is not null)
                     {<th>موجودی قلم بعد از حرکت</th>}<th>کاربر</th><th>یادداشت</th></tr></thead>
@@ -107,9 +107,9 @@
                 </table>
             </section>
             <div class="d-flex gap-3 mt-3" style="align-items:center;">
-                <button type="button" class="btn btn-sm btn-quiet" disabled="@(_skip == 0 || _loading)" @onclick="() => MoveAsync(-PageSize)">قبلی</button>
+                <button type="button" class="btn btn-sm btn-quiet" disabled="@(_skip == 0 || _loading)" @onclick="() => MoveAsync(-PageSize)"><AppIcon Name="back" /> قبلی</button>
                 <span class="form-hint">@Num(_skip + 1) تا @Num(_skip + report.Items.Count) از @Num(report.Total)</span>
-                <button type="button" class="btn btn-sm btn-quiet" disabled="@(_skip + report.Items.Count >= report.Total || _loading)" @onclick="() => MoveAsync(PageSize)">بعدی</button>
+                <button type="button" class="btn btn-sm btn-quiet" disabled="@(_skip + report.Items.Count >= report.Total || _loading)" @onclick="() => MoveAsync(PageSize)"><AppIcon Name="next" /> بعدی</button>
             </div>
         }
     }

@@ -25,7 +25,7 @@
     <div class="seg-tabs" role="tablist" aria-label="وضعیت">
         @foreach (var (value, label) in Tabs)
         {
-            <button type="button" role="tab" class="@(_status == value ? "active" : null)" aria-selected="@(_status == value ? "true" : "false")" @onclick="() => SwitchAsync(value)">@label</button>
+            <button type="button" role="tab" class="@(_status == value ? "active" : null)" aria-selected="@(_status == value ? "true" : "false")" @onclick="() => SwitchAsync(value)"><AppIcon Name="filter" /> @label</button>
         }
     </div>
     <button type="button" class="btn btn-sm btn-quiet" disabled="@_loading" @onclick="LoadAsync"><AppIcon Name="history" Size="15" /> تازه‌سازی</button>
@@ -52,7 +52,7 @@ else
             <label class="d-flex align-items-center gap-2">
                 <input type="checkbox" class="form-check-input" checked="@AllSelected" @onchange="ToggleAll" /> انتخاب همه
             </label>
-            <button type="button" class="btn btn-primary" disabled="@(_busy || _selected.Count == 0)" @onclick="BulkApproveAsync">
+            <button type="button" class="btn btn-primary" disabled="@(_busy || _selected.Count == 0)" @onclick="BulkApproveAsync"><AppIcon Name="check" />
                 تأیید @JalaliDate.ToPersianDigits(_selected.Count.ToString()) مورد انتخاب‌شده
             </button>
         </div>
@@ -102,8 +102,8 @@ else
             else
             {
                 <div class="mt-2 d-flex gap-2">
-                    <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="() => ApproveAsync(item)">تأیید</button>
-                    <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="() => StartReject(item)">رد…</button>
+                    <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="() => ApproveAsync(item)"><AppIcon Name="check" /> تأیید</button>
+                    <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="() => StartReject(item)"><AppIcon Name="close" /> رد…</button>
                 </div>
             }
         </section>
@@ -128,8 +128,8 @@ else
             <div class="form-alert mt-2" role="alert">@_formError</div>
         }
         <div class="mt-3 d-flex gap-2">
-            <button type="button" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_rejectNote))" @onclick="RejectAsync">رد و برگرداندن موجودی</button>
-            <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="CancelReject">انصراف</button>
+            <button type="button" class="btn btn-primary" disabled="@(_busy || string.IsNullOrWhiteSpace(_rejectNote))" @onclick="RejectAsync"><AppIcon Name="close" /> رد و برگرداندن موجودی</button>
+            <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="CancelReject"><AppIcon Name="close" /> انصراف</button>
         </div>
     </ModalDialog>
 }

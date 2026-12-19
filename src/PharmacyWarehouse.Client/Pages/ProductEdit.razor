@@ -23,5 +23,5 @@
 
     private void Saved(ProductDetail detail) => Navigation.NavigateTo($"products/{detail.Summary.Id}");
 
-    private void Cancel() => Navigation.NavigateTo(Id is null ? "" : $"products/{Id}");
+    private void Cancel() => Navigation.NavigateTo(Id is null ? "products" : $"products/{Id}");
 }

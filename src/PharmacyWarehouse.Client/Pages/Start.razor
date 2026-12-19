@@ -1,0 +1,23 @@
+@page "/"
+@attribute [Authorize]
+@inject ApiAuthenticationStateProvider Session
+@inject NavigationManager Navigation
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.GetAuthenticationStateAsync();
+        var target = Session.CurrentUser switch
+        {
+            { MustChangePassword: true } => "account",
+            _ when Session.Can(Permissions.WithdrawalCreate) || Session.Can(Permissions.ReceiptSubmit) => "stock-io",
+            _ when Session.Can(Permissions.DashboardView) => "dashboard",
+            _ when Session.Can(Permissions.WithdrawalReview) || Session.Can(Permissions.StockReceive) => "inbox",
+            _ when Session.Can(Permissions.StockView) => "products",
+            _ when Session.Can(Permissions.StockAdjust) => "stocktake-periods",
+            _ when Session.Can(Permissions.ReportsView) => "reports",
+            _ => "account"
+        };
+        Navigation.NavigateTo(target, replace: true);
+    }
+}

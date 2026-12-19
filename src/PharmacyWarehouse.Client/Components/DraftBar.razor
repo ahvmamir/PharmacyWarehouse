@@ -3,7 +3,7 @@
 {
     <div class="draft-bar" role="status">
         <small class="form-hint">@(State.Restored && !State.Saved ? "پیش‌نویس قبلی بازیابی شد." : "پیش‌نویس ذخیره شد.")</small>
-        <button type="button" class="btn btn-sm btn-quiet" @onclick="OnClear">پاک کردن پیش‌نویس</button>
+        <button type="button" class="btn btn-sm btn-quiet" @onclick="OnClear"><AppIcon Name="trash" /> پاک کردن پیش‌نویس</button>
     </div>
 }
 

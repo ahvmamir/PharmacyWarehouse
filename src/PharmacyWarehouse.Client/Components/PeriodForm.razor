@@ -65,8 +65,8 @@ else
         }
 
         <div class="modal-actions">
-            <button type="submit" class="btn btn-primary" disabled="@_busy">@(_busy ? "در حال ذخیره…" : Existing is null ? "ساخت دوره" : "ذخیره")</button>
-            <button type="button" class="btn btn-quiet" @onclick="() => OnCancel.InvokeAsync()">انصراف</button>
+            <button type="submit" class="btn btn-primary" disabled="@_busy"><AppIcon Name="check" /> @(_busy ? "در حال ذخیره…" : Existing is null ? "ساخت دوره" : "ذخیره")</button>
+            <button type="button" class="btn btn-quiet" @onclick="() => OnCancel.InvokeAsync()"><AppIcon Name="close" /> انصراف</button>
         </div>
     </EditForm>
 }

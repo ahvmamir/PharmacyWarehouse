@@ -1,0 +1,191 @@
+@using System.Globalization
+@using PharmacyWarehouse.Domain.Stock
+
+<div class="expiry-date-input" role="group" aria-label="@Label">
+    @if (_typing)
+    {
+        <input @ref="_textField" id="@Id" class="form-control" dir="ltr" autocomplete="off" aria-label="@Label"
+               placeholder="@(Placeholder ?? "روز/ماه/سال یا ماه/سال")" value="@Value" @onchange="OnTextChangedAsync" />
+    }
+    else
+    {
+        <div class="expiry-date-parts" dir="ltr">
+            <select @ref="_dayField" id="@Id" class="form-select" aria-label="@($"{Label}، روز")"
+                    @bind="_day" @bind:after="UpdateDateAsync">
+                <option value="">بدون روز</option>
+                @for (var day = 1; day <= DaysInMonth; day++)
+                {
+                    <option value="@day">@Num(day)</option>
+                }
+            </select>
+            <select class="form-select" aria-label="@($"{Label}، ماه")" @bind="_month" @bind:after="UpdateDateAsync">
+                <option value="">ماه</option>
+                @for (var month = 1; month <= 12; month++)
+                {
+                    <option value="@month">@MonthLabel(month)</option>
+                }
+            </select>
+            <select class="form-select" aria-label="@($"{Label}، سال")" @bind="_year" @bind:after="UpdateDateAsync">
+                <option value="">سال</option>
+                @foreach (var year in Years)
+                {
+                    <option value="@year">@Num(year)</option>
+                }
+            </select>
+        </div>
+    }
+
+    <div class="expiry-date-tools">
+        @if (!_typing && Calendar is null)
+        {
+            <select class="form-select form-select-sm" aria-label="تقویم تاریخ انقضا" @bind="_calendar" @bind:after="ChangeCalendar">
+                <option value="@CalendarKind.Gregorian">میلادی</option>
+                <option value="@CalendarKind.Jalali">شمسی</option>
+            </select>
+        }
+
+        <button type="button" class="btn btn-sm btn-ghost" @onclick="ToggleTyping">
+            <AppIcon Name="@(_typing ? "calendar" : "edit")" Size="15" />
+            @(_typing ? "انتخاب تاریخ" : "تایپ تاریخ")
+        </button>
+    </div>
+</div>
+
+@code {
+    private static readonly PersianCalendar Persian = new();
+    private static readonly string[] JalaliMonths =
+        ["فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"];
+
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public string Label { get; set; } = "تاریخ انقضا";
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public CalendarKind? Calendar { get; set; }
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    private bool _typing;
+    private bool _initialized;
+    private bool _focusMode;
+    private string? _lastValue;
+    private ElementReference _textField;
+    private ElementReference _dayField;
+    private CalendarKind _calendar = CalendarKind.Gregorian;
+    private int? _year;
+    private int? _month;
+    private int? _day;
+
+    private int CurrentYear => _calendar == CalendarKind.Jalali
+        ? Persian.GetYear(DateTime.Today)
+        : DateTime.Today.Year;
+
+    private IEnumerable<int> Years
+    {
+        get
+        {
+            var min = Math.Max(CurrentYear - 10, _calendar == CalendarKind.Jalali ? 1300 : 1900);
+            var max = Math.Min(CurrentYear + 20, _calendar == CalendarKind.Jalali ? 1499 : 9999);
+            var years = Enumerable.Range(min, max - min + 1);
+            return _year is { } selected ? years.Append(selected).Distinct().Order() : years;
+        }
+    }
+
+    private int DaysInMonth => _month is not { } month || _year is not { } year
+        ? 31
+        : _calendar == CalendarKind.Jalali
+            ? Persian.GetDaysInMonth(year, month)
+            : DateTime.DaysInMonth(year, month);
+
+    private string Num(int value)
+    {
+        var text = value.ToString(CultureInfo.InvariantCulture);
+        return _calendar == CalendarKind.Jalali ? JalaliDate.ToPersianDigits(text) : text;
+    }
+
+    private string MonthLabel(int month) => _calendar == CalendarKind.Jalali
+        ? $"{Num(month)} – {JalaliMonths[month - 1]}"
+        : Num(month);
+
+    protected override void OnParametersSet()
+    {
+        if (_initialized && Value == _lastValue) return;
+
+        _initialized = true;
+        _lastValue = Value;
+        var parsed = ExpiryDate.Parse(Value);
+        _calendar = Calendar ?? parsed.Value?.Calendar ?? _calendar;
+        if (parsed.Error is not null) _typing = true;
+        SetParts(parsed.Value);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusMode) return;
+        _focusMode = false;
+        await (_typing ? _textField : _dayField).FocusAsync(preventScroll: true);
+    }
+
+    private void ToggleTyping()
+    {
+        _typing = !_typing;
+        _focusMode = true;
+    }
+
+    private void ChangeCalendar() => SetParts(ExpiryDate.Parse(Value).Value);
+
+    private void SetParts(ExpiryValue? value)
+    {
+        _year = null;
+        _month = null;
+        _day = null;
+        if (value is not { } expiry) return;
+
+        var date = expiry.Date.ToDateTime(TimeOnly.MinValue);
+        if (_calendar == CalendarKind.Jalali)
+        {
+            var year = Persian.GetYear(date);
+            if (year is < 1300 or > 1499) return;
+            _year = year;
+            _month = Persian.GetMonth(date);
+            _day = Persian.GetDayOfMonth(date);
+        }
+        else
+        {
+            _year = date.Year;
+            _month = date.Month;
+            _day = date.Day;
+        }
+
+        if (expiry.Calendar == _calendar && expiry.Precision == ExpiryPrecision.Month)
+            _day = null;
+    }
+
+    private Task OnTextChangedAsync(ChangeEventArgs e)
+    {
+        var text = e.Value?.ToString();
+        var parsed = ExpiryDate.Parse(text);
+        _calendar = Calendar ?? parsed.Value?.Calendar ?? _calendar;
+        SetParts(parsed.Value);
+        return PublishAsync(text);
+    }
+
+    private Task UpdateDateAsync()
+    {
+        if (_month is not { } month || _year is not { } year)
+            return PublishAsync(null);
+
+        if (_day > DaysInMonth) _day = DaysInMonth;
+        var expiry = _calendar == CalendarKind.Jalali
+            ? ExpiryDate.FromJalali(year, month, _day)
+            : ExpiryDate.FromGregorian(year, month, _day);
+        return PublishAsync(ExpiryDate.Display(expiry));
+    }
+
+    private Task PublishAsync(string? text)
+    {
+        var value = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        if (value == _lastValue) return Task.CompletedTask;
+
+        _lastValue = value;
+        return ValueChanged.InvokeAsync(value);
+    }
+}

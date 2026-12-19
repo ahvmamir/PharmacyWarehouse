@@ -67,6 +67,19 @@ builder.Services.AddHostedService<QuickIntakeCleanup>();
 builder.Services.AddScoped<AuditInterceptor>();
 builder.Services.AddScoped<PharmacyWarehouse.Api.Stock.StockLedger>();
 
+// دریافت فهرست مرجع از سامانه‌ی TTAC (بخش ۱۵.۴ spec). دکمه‌ی «دریافت الان» همه‌جا هست ولی فقط با Catalog:Ttac:Enabled کار می‌کند؛
+// زمان‌بند هفتگی فقط در نصب واقعی ثبت می‌شود تا سیستم توسعه و تست هرگز خودبه‌خود به سامانه وصل نشوند.
+builder.Services.Configure<PharmacyWarehouse.Api.DataTools.CatalogSyncOptions>(builder.Configuration.GetSection(PharmacyWarehouse.Api.DataTools.CatalogSyncOptions.Section));
+PharmacyWarehouse.Api.DataTools.TtacCatalogSource.Register(builder.Services);
+builder.Services.AddSingleton<PharmacyWarehouse.Api.DataTools.CatalogSyncRunner>();
+if (!builder.Environment.IsDevelopment())
+{
+    builder.Services.AddHostedService<PharmacyWarehouse.Api.DataTools.CatalogSyncScheduler>();
+}
+
+// دانلود گواهی CA روی گوشی‌ها از پورت HTTP (install.ps1 تنظیمش می‌کند؛ در توسعه خاموش است).
+builder.Services.Configure<CaDownloadOptions>(builder.Configuration.GetSection(CaDownloadOptions.Section));
+
 builder.Services.AddDbContext<WarehouseDbContext>((services, options) =>
     options.UseSqlite(sqlite.ConnectionString)
         .AddInterceptors(services.GetRequiredService<AuditInterceptor>()));
@@ -218,6 +231,9 @@ if (args.Length > 0 && args[0] == "seed-test-data")
 // no-store اول است تا پاسخ‌های ردشده در مراحل بعد هم آن را داشته باشند.
 app.UseMiddleware<NoStoreMiddleware>();
 
+// روی پورت HTTP فقط صفحه و فایل گواهی CA؛ هر درخواست دیگر پیش از رسیدن به Client یا Api به HTTPS هدایت می‌شود.
+app.UseCaDownloadHttpGuard();
+
 if (useCors)
 {
     app.UseCors(ClientCorsPolicy);
@@ -243,6 +259,7 @@ app.MapGet(ApiRoutes.AppInfo, () => Results.Ok(new AppInfoResponse
     Organization = string.IsNullOrEmpty(organization) ? null : organization,
     Version = serverVersion
 }));
+app.MapCaDownloadEndpoints();
 app.MapAuthEndpoints();
 app.MapAccountEndpoints();
 app.MapStorageLocationEndpoints();

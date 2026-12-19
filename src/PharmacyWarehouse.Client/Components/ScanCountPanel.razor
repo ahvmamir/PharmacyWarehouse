@@ -28,7 +28,7 @@
 
     @if (_state.Tallies.Count > 0)
     {
-        <div class="table-card mt-3">
+        <div class="table-card mt-3 table-scroll" tabindex="0" role="region" aria-label="ردیف‌های اسکن‌شده">
             <table class="data-table">
                 <thead><tr><th>قلم</th><th>بچ</th><th>شمرده‌شده</th><th>ثبت‌شده</th></tr></thead>
                 <tbody>
@@ -59,9 +59,9 @@
     }
 
     <div class="modal-actions">
-        <button type="button" class="btn btn-primary" disabled="@(_busy || !HasPending)" @onclick="CommitAsync">@(_busy ? "در حال ثبت…" : "ثبت شمارش‌ها")</button>
-        <button type="button" class="btn btn-quiet" disabled="@(_busy || _state.History.Count == 0)" @onclick="Undo">برگرداندن آخرین اسکن</button>
-        <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="ResetAsync">شروع دور تازه</button>
+        <button type="button" class="btn btn-primary" disabled="@(_busy || !HasPending)" @onclick="CommitAsync"><AppIcon Name="check" /> @(_busy ? "در حال ثبت…" : "ثبت شمارش‌ها")</button>
+        <button type="button" class="btn btn-quiet" disabled="@(_busy || _state.History.Count == 0)" @onclick="Undo"><AppIcon Name="history" /> برگرداندن آخرین اسکن</button>
+        <button type="button" class="btn btn-quiet" disabled="@_busy" @onclick="ResetAsync"><AppIcon Name="refresh" /> شروع دور تازه</button>
     </div>
 </section>
 

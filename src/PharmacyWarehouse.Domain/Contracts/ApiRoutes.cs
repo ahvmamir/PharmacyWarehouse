@@ -25,9 +25,15 @@ public static class ApiRoutes
     public const string Catalog = "/api/catalog";
     public const string CatalogImport = "/api/catalog/import";
     public const string CatalogStatus = "/api/catalog/status";
+    public const string CatalogSync = "/api/catalog/sync";
     public static string CatalogSearch(string q) => $"/api/catalog/search?q={Uri.EscapeDataString(q)}";
     public const string Alerts = "/api/alerts";
     public const string AppInfo = "/api/app-info";
+
+    // دریافت گواهی CA روی گوشی (بخش ۱۳ spec): دو مسیر بیرون از /api که روی پورت HTTP هم باز می‌مانند.
+    public const string CaPage = "/ca";
+    public const string CaFile = "/ca/pharmacywarehouse-root.crt";
+    public const string CaInfo = "/api/ca-info";
     public const string Dashboard = "/api/dashboard";
     public const string Settings = "/api/settings";
     public const string Inbox = "/api/inbox";

@@ -3,5 +3,6 @@
        SDK شناسه‌ی کامیت git را هم به InformationalVersion اضافه می‌کند (مثل 1.3.0+abc1234…). -->
   <PropertyGroup>
     <Version>0.1.0</Version>
+    <InformationalVersion Condition="'$(WarehouseBuildId)' != ''">$(Version)-build.$(WarehouseBuildId)</InformationalVersion>
   </PropertyGroup>
 </Project>

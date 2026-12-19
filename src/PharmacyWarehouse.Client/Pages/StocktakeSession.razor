@@ -8,13 +8,12 @@
 <PageTitle>نوبت انبارگردانی | داروبار</PageTitle>
 
 <RequirePermission Permission="@Permissions.StockAdjust">
-<p><a href="stocktakes" class="btn btn-sm btn-quiet">بازگشت به انبارگردانی‌ها</a></p>
 
 @if (_error is not null)
 {
     <div class="form-alert" role="alert">
         <AppIcon Name="warning" /> <span>@_error</span>
-        <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync">تازه‌سازی</button>
+        <button type="button" class="btn btn-sm btn-quiet" @onclick="LoadAsync"><AppIcon Name="refresh" /> تازه‌سازی</button>
     </div>
 }
 
@@ -71,7 +70,7 @@ else
                 }
                 else
                 {
-                    <div class="table-card">
+                    <div class="table-card table-scroll" tabindex="0" role="region" aria-label="جدول شمارش نوبت">
                         <table class="data-table">
                             <thead><tr><th>بچ</th><th>انقضا</th><th>محل</th><th>شمرده‌شده</th><th></th></tr></thead>
                             <tbody>
@@ -104,11 +103,11 @@ else
                                         <td>
                                             @if (entry.Batch.InScope)
                                             {
-                                                <button type="button" class="btn btn-sm btn-primary" disabled="@(_busy || entry.Counted is null)" @onclick="() => SubmitCountAsync(entry)">ثبت</button>
+                                                <button type="button" class="btn btn-sm btn-primary" disabled="@(_busy || entry.Counted is null)" @onclick="() => SubmitCountAsync(entry)"><AppIcon Name="check" /> ثبت</button>
                                             }
                                             else
                                             {
-                                                <button type="button" class="btn btn-sm btn-quiet" disabled="@(_busy || entry.Counted is not > 0)" @onclick="() => SubmitMisplacedAsync(entry)">ثبت جای نادرست</button>
+                                                <button type="button" class="btn btn-sm btn-quiet" disabled="@(_busy || entry.Counted is not > 0)" @onclick="() => SubmitMisplacedAsync(entry)"><AppIcon Name="location" /> ثبت جای نادرست</button>
                                             }
                                         </td>
                                     </tr>
@@ -144,8 +143,8 @@ else
                         @* ضرورت تاریخ را سرور از تعریف قلم می‌سنجد؛ فهرست قلم این فیلد را ندارد. *@
                         <ExpiryFields IdPrefix="nb" @bind-Value="_newBatch.Expiry" />
                         <div class="modal-actions">
-                            <button type="button" class="btn btn-primary" disabled="@(_busy || _newBatch.Counted <= 0)" @onclick="SubmitNewBatchAsync">ثبت بچ و شمارش</button>
-                            <button type="button" class="btn btn-quiet" @onclick="() => _newBatch = null">انصراف</button>
+                            <button type="button" class="btn btn-primary" disabled="@(_busy || _newBatch.Counted <= 0)" @onclick="SubmitNewBatchAsync"><AppIcon Name="check" /> ثبت بچ و شمارش</button>
+                            <button type="button" class="btn btn-quiet" @onclick="() => _newBatch = null"><AppIcon Name="close" /> انصراف</button>
                         </div>
                     </div>
                 }
@@ -164,7 +163,7 @@ else
             }
             else
             {
-                <div class="table-card">
+                <div class="table-card table-scroll" tabindex="0" role="region" aria-label="جدول شمارش نوبت">
                     <table class="data-table">
                         <thead><tr><th>قلم</th><th>بچ</th><th>شمرده‌شده</th><th>زمان</th><th>شمارنده</th></tr></thead>
                         <tbody>
@@ -196,7 +195,7 @@ else
             else
             {
                 <p class="form-hint">بچ‌هایی که طبق سامانه در این محل موجودی دارند و هنوز شمرده نشده‌اند.</p>
-                <div class="table-card">
+                <div class="table-card table-scroll" tabindex="0" role="region" aria-label="جدول شمارش نوبت">
                     <table class="data-table">
                         <thead><tr><th>قلم</th><th>بچ</th><th>انقضا</th><th>محل</th></tr></thead>
                         <tbody>
@@ -239,7 +238,7 @@ else
             }
             else
             {
-                <div class="table-card">
+                <div class="table-card table-scroll" tabindex="0" role="region" aria-label="جدول شمارش نوبت">
                     <table class="data-table">
                         <thead><tr><th>قلم</th><th>بچ</th><th>مورد انتظار</th><th>شمرده‌شده</th><th>اختلاف</th><th>شمارنده</th><th></th></tr></thead>
                         <tbody>
@@ -263,7 +262,7 @@ else
                                         }
                                         else
                                         {
-                                            <button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="() => ApproveOneAsync(count)">تأیید</button>
+                                            <button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="() => ApproveOneAsync(count)"><AppIcon Name="check" /> تأیید</button>
                                         }
                                     </td>
                                 </tr>
@@ -308,8 +307,8 @@ else
                 </div>
             }
             <div class="modal-actions">
-                <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="CloseSessionAsync">@(_busy ? "در حال بستن…" : "بستن نوبت")</button>
-                <button type="button" class="btn btn-quiet" @onclick="() => _showClose = false">انصراف</button>
+                <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="CloseSessionAsync"><AppIcon Name="close" /> @(_busy ? "در حال بستن…" : "بستن نوبت")</button>
+                <button type="button" class="btn btn-quiet" @onclick="() => _showClose = false"><AppIcon Name="close" /> انصراف</button>
             </div>
         </ModalDialog>
     }
@@ -527,7 +526,7 @@ else
         <section class="card-emu">
             <h2>جای نادرست (@Num(_detail.Misplaced.Count))</h2>
             <p class="form-hint">جعبه‌هایی که این‌جا پیدا شد ولی جایشان جای دیگری است. در اختلاف حساب نمی‌شوند. «برگرداندم» یعنی جعبه‌ها به جای بچ برگشت؛ «محل بچ همین‌جا» فقط وقتی درست است که همه‌ی جعبه‌های این بچ این‌جا باشند.</p>
-            <div class="table-card">
+            <div class="table-card table-scroll" tabindex="0" role="region" aria-label="جدول شمارش نوبت">
                 <table class="data-table">
                     <thead><tr><th>قلم</th><th>بچ</th><th>جای تعریف‌شده</th><th>پیدا شده در</th><th>تعداد</th><th></th></tr></thead>
                     <tbody>
@@ -558,8 +557,8 @@ else
                                     }
                                     else if (_detail.PeriodOpen)
                                     {
-                                        <button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="() => ResolveMisplacedAsync(item, false)">برگرداندم</button>
-                                        <button type="button" class="btn btn-sm btn-quiet" disabled="@_busy" @onclick="() => ResolveMisplacedAsync(item, true)">محل بچ همین‌جا</button>
+                                        <button type="button" class="btn btn-sm btn-primary" disabled="@_busy" @onclick="() => ResolveMisplacedAsync(item, false)"><AppIcon Name="history" /> برگرداندم</button>
+                                        <button type="button" class="btn btn-sm btn-quiet" disabled="@_busy" @onclick="() => ResolveMisplacedAsync(item, true)"><AppIcon Name="location" /> محل بچ همین‌جا</button>
                                     }
                                 </td>
                             </tr>

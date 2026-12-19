@@ -415,7 +415,7 @@ namespace PharmacyWarehouse.Api.Data.Migrations
                     b.Property<int>("Invalid")
                         .HasColumnType("INTEGER");
 
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid?>("UserId")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Version")

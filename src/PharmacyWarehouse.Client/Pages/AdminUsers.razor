@@ -30,7 +30,7 @@
 }
 else
 {
-    <div class="table-card">
+    <div class="table-card table-scroll" tabindex="0" role="region" aria-label="فهرست کاربران">
         <table class="data-table">
             <thead>
                 <tr><th>نام</th><th>نام کاربری</th><th>نقش</th><th>وضعیت</th><th></th></tr>
@@ -77,11 +77,11 @@ else
                                     <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmReset = user"><AppIcon Name="key" Size="15" /> ریست رمز</button>
                                     @if (user.IsActive)
                                     {
-                                        <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmDeactivate = user">غیرفعال کن</button>
+                                        <button type="button" class="btn btn-sm btn-ghost" @onclick="() => _confirmDeactivate = user"><AppIcon Name="close" /> غیرفعال کن</button>
                                     }
                                     else
                                     {
-                                        <button type="button" class="btn btn-sm btn-ghost" disabled="@_busy" @onclick="() => SetActiveAsync(user, true)">فعال کن</button>
+                                        <button type="button" class="btn btn-sm btn-ghost" disabled="@_busy" @onclick="() => SetActiveAsync(user, true)"><AppIcon Name="check" /> فعال کن</button>
                                     }
                                     <button type="button" class="icon-button danger" title="حذف" aria-label="حذف @user.UserName" @onclick="() => _deleting = user"><AppIcon Name="trash" Size="16" /></button>
                                 }
@@ -126,8 +126,8 @@ else
             }
 
             <div class="modal-actions">
-                <button type="submit" class="btn btn-primary" disabled="@_busy">@(_busy ? "در حال ساخت…" : "ساخت کاربر")</button>
-                <button type="button" class="btn btn-quiet" @onclick="() => _creating = false">انصراف</button>
+                <button type="submit" class="btn btn-primary" disabled="@_busy"><AppIcon Name="plus" /> @(_busy ? "در حال ساخت…" : "ساخت کاربر")</button>
+                <button type="button" class="btn btn-quiet" @onclick="() => _creating = false"><AppIcon Name="close" /> انصراف</button>
             </div>
         </EditForm>
     </ModalDialog>
@@ -186,9 +186,9 @@ else
                                     <span class="cell-sub">@(RoleHas(permission.Key) ? "نقش دارد" : "نقش ندارد")</span>
                                 </span>
                                 <span class="segmented" role="group" aria-label="@permission.Label">
-                                    <button type="button" class="@(!_grants.Contains(permission.Key) && !_denies.Contains(permission.Key) ? "on" : "")" @onclick="() => SetOverride(permission.Key, null)">طبق نقش</button>
-                                    <button type="button" class="@(_grants.Contains(permission.Key) ? "on" : "")" @onclick="() => SetOverride(permission.Key, true)">اجازه</button>
-                                    <button type="button" class="@(_denies.Contains(permission.Key) ? "on deny" : "")" @onclick="() => SetOverride(permission.Key, false)">منع</button>
+                                    <button type="button" class="@(!_grants.Contains(permission.Key) && !_denies.Contains(permission.Key) ? "on" : "")" @onclick="() => SetOverride(permission.Key, null)"><AppIcon Name="history" /> طبق نقش</button>
+                                    <button type="button" class="@(_grants.Contains(permission.Key) ? "on" : "")" @onclick="() => SetOverride(permission.Key, true)"><AppIcon Name="check" /> اجازه</button>
+                                    <button type="button" class="@(_denies.Contains(permission.Key) ? "on deny" : "")" @onclick="() => SetOverride(permission.Key, false)"><AppIcon Name="close" /> منع</button>
                                 </span>
                             </div>
                         }
@@ -204,8 +204,8 @@ else
             }
 
             <div class="modal-actions">
-                <button type="submit" class="btn btn-primary" disabled="@_busy">@(_busy ? "در حال ذخیره…" : "ذخیره")</button>
-                <button type="button" class="btn btn-quiet" @onclick="() => _editing = null">انصراف</button>
+                <button type="submit" class="btn btn-primary" disabled="@_busy"><AppIcon Name="check" /> @(_busy ? "در حال ذخیره…" : "ذخیره")</button>
+                <button type="button" class="btn btn-quiet" @onclick="() => _editing = null"><AppIcon Name="close" /> انصراف</button>
             </div>
         </EditForm>
     </ModalDialog>
@@ -225,8 +225,8 @@ else
     <ModalDialog Title="ریست رمز" OnClose="() => _confirmReset = null">
         <p>رمز «<bdi>@resetTarget.DisplayName</bdi>» عوض می‌شود و نشست‌های بازش فوراً بسته می‌شوند. ادامه می‌دهید؟</p>
         <div class="modal-actions">
-            <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="() => ResetAsync(resetTarget)">ریست کن</button>
-            <button type="button" class="btn btn-quiet" @onclick="() => _confirmReset = null">انصراف</button>
+            <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="() => ResetAsync(resetTarget)"><AppIcon Name="refresh" /> ریست کن</button>
+            <button type="button" class="btn btn-quiet" @onclick="() => _confirmReset = null"><AppIcon Name="close" /> انصراف</button>
         </div>
     </ModalDialog>
 }
@@ -236,8 +236,8 @@ else
     <ModalDialog Title="غیرفعال کردن کاربر" OnClose="() => _confirmDeactivate = null">
         <p>«<bdi>@target.DisplayName</bdi>» فوراً از برنامه بیرون می‌افتد و دیگر نمی‌تواند وارد شود. تاریخچه‌ی کارهایش می‌ماند.</p>
         <div class="modal-actions">
-            <button type="button" class="btn btn-danger" disabled="@_busy" @onclick="() => SetActiveAsync(target, false)">غیرفعال کن</button>
-            <button type="button" class="btn btn-quiet" @onclick="() => _confirmDeactivate = null">انصراف</button>
+            <button type="button" class="btn btn-danger" disabled="@_busy" @onclick="() => SetActiveAsync(target, false)"><AppIcon Name="close" /> غیرفعال کن</button>
+            <button type="button" class="btn btn-quiet" @onclick="() => _confirmDeactivate = null"><AppIcon Name="close" /> انصراف</button>
         </div>
     </ModalDialog>
 }
@@ -248,10 +248,10 @@ else
         <p>رمز «<bdi>@_revealName</bdi>». این رمز <strong>فقط همین یک بار</strong> نشان داده می‌شود؛ کاربر با اولین ورود باید آن را عوض کند.</p>
         <div class="password-box">
             <span>@_revealPassword</span>
-            <button type="button" class="btn btn-sm btn-quiet" @onclick="CopyAsync">کپی</button>
+            <button type="button" class="btn btn-sm btn-quiet" @onclick="CopyAsync"><AppIcon Name="copy" /> کپی</button>
         </div>
         <div class="modal-actions">
-            <button type="button" class="btn btn-primary" @onclick="CloseReveal">یادداشت کردم</button>
+            <button type="button" class="btn btn-primary" @onclick="CloseReveal"><AppIcon Name="check" /> یادداشت کردم</button>
         </div>
     </ModalDialog>
 }

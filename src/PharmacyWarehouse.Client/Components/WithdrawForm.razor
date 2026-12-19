@@ -11,7 +11,7 @@
     {
     <div class="withdraw-user">
         <span class="withdraw-user-name"><AppIcon Name="user" Size="20" /> <bdi>@Session.CurrentUser?.DisplayName</bdi></span>
-        <a class="btn btn-quiet" href="my-withdrawals">برداشت‌های من</a>
+        <a class="btn btn-quiet" href="my-withdrawals"><AppIcon Name="history" /> برداشت‌های من</a>
     </div>
     }
 
@@ -44,10 +44,10 @@
             <div class="form-field">
                 <label for="withdraw-qty">تعداد (جعبه)</label>
                 <div class="withdraw-qty">
-                    <button type="button" class="btn btn-quiet withdraw-step" aria-label="کم کن" disabled="@(_busy || _quantity <= 1 || (_manual && _scannedLot is null) || _scanBlocked)" @onclick="() => ChangeQuantityAsync(_quantity - 1)">−</button>
+                    <button type="button" class="btn btn-quiet withdraw-step" aria-label="کم کن" disabled="@(_busy || _quantity <= 1 || (_manual && _scannedLot is null) || _scanBlocked)" @onclick="() => ChangeQuantityAsync(_quantity - 1)"><AppIcon Name="minus" /></button>
                     <input id="withdraw-qty" type="number" min="1" step="1" inputmode="numeric" class="form-control" dir="ltr" disabled="@(_busy || (_manual && _scannedLot is null) || _scanBlocked)"
                            value="@_quantity" @onchange="OnQuantityTyped" />
-                    <button type="button" class="btn btn-quiet withdraw-step" aria-label="زیاد کن" disabled="@(_busy || (_manual && _scannedLot is null) || _scanBlocked)" @onclick="() => ChangeQuantityAsync(_quantity + 1)">+</button>
+                    <button type="button" class="btn btn-quiet withdraw-step" aria-label="زیاد کن" disabled="@(_busy || (_manual && _scannedLot is null) || _scanBlocked)" @onclick="() => ChangeQuantityAsync(_quantity + 1)"><AppIcon Name="plus" /></button>
                 </div>
                 <FieldError Field="Quantity" Errors="_errors" />
             </div>
@@ -100,7 +100,7 @@
             <h3>از کدام بچ‌ها</h3>
             @if (!_manual || (_scannedLot is not null && !_scanBlocked))
             {
-                <button type="button" class="btn btn-quiet" @onclick="StartManual">تغییر بچ‌ها</button>
+                <button type="button" class="btn btn-quiet" @onclick="StartManual"><AppIcon Name="edit" /> تغییر بچ‌ها</button>
             }
             else
             {
@@ -126,7 +126,7 @@
                 }
                 <div class="form-hint mt-2">جمع انتخاب‌شده: @JalaliDate.ToPersianDigits(ManualTotal.ToString()) جعبه</div>
                 <FieldError Field="Lines" Errors="_errors" />
-                <button type="button" class="btn btn-quiet mt-2" @onclick="CancelManualAsync">بازگشت به پیشنهاد خودکار</button>
+                <button type="button" class="btn btn-quiet mt-2" @onclick="CancelManualAsync"><AppIcon Name="history" /> بازگشت به پیشنهاد خودکار</button>
             }
 
             <div class="form-grid mt-3">
@@ -152,7 +152,7 @@
             </div>
         </FoldSection>
         <footer class="card-emu staff-withdraw-footer receive-actions-line">
-            <button type="button" class="btn btn-primary staff-submit" disabled="@(_busy || !CanSubmit)" @onclick="SubmitAsync">@(_busy ? "در حال ثبت…" : $"ثبت برداشت · {JalaliDate.ToPersianDigits(_quantity.ToString())} جعبه")</button>
+            <button type="button" class="btn btn-primary staff-submit" disabled="@(_busy || !CanSubmit)" @onclick="SubmitAsync"><AppIcon Name="check" /> @(_busy ? "در حال ثبت…" : $"ثبت برداشت · {JalaliDate.ToPersianDigits(_quantity.ToString())} جعبه")</button>
             <fieldset class="qr-fields" disabled="@_busy">
                 <DraftBar State="_draft" OnClear="ResetAsync" />
             </fieldset>
